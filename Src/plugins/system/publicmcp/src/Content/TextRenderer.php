@@ -139,6 +139,8 @@ final class TextRenderer
 		$text = preg_replace('/^\s*(?:#{1,6}|[-*+]|\d+\.|>)\s+/mu', '', $text) ?? '';
 		$text = preg_replace('/\\\\([\\\\`*_{}\[\]()#+.!<>|-])/u', '$1', $text) ?? '';
 		$text = preg_replace('/[*`]+|(?<!\w)_+|_+(?!\w)/u', '', $text) ?? '';
+		// Plain text: the entities that keep the Markdown inert (see PlainTextConverter) are characters here.
+		$text = str_replace(['&lt;', '&gt;', '&#124;', '&#96;'], ['<', '>', '|', '`'], $text);
 		$text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 
 		if (mb_strlen($text) <= $maxChars) {
@@ -337,6 +339,8 @@ final class TextRenderer
 			'suppress_errors'         => true,
 		]);
 		$converter->getEnvironment()->addConverter(new TableConverter());
+		$converter->getEnvironment()->addConverter(new PlainTextConverter());
+		$converter->getEnvironment()->addConverter(new PlainImageConverter());
 
 		return $converter;
 	}
