@@ -172,6 +172,55 @@ check('body of exactly 64 KiB: allowed', $r->status, 200);
 $r = $transport->handle('POST', [], '');
 check('empty body: -32700 with 200', $decode($r)['error']['code'], -32700);
 
+// Batch charging (C1): each tool call beyond the first costs one unit.
+$charged   = [];
+$budget    = 3;
+$charging  = new Transport($server, [], 'https://site.example', static function (int $units) use (&$charged, &$budget): bool {
+	$charged[] = $units;
+
+	if ($units > $budget) {
+		return false;
+	}
+
+	$budget -= $units;
+
+	return true;
+});
+$callMsg = static fn (int $id): array => ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => 'nope']];
+$r = $charging->handle('POST', [], (string) json_encode([$callMsg(1), $callMsg(2), $callMsg(3)]));
+check('batch of 3 calls: charged 2 extra units', [$r->status, $charged], [200, [2]]);
+$r = $charging->handle('POST', [], (string) json_encode([$callMsg(1), $callMsg(2), $callMsg(3)]));
+check('batch over the remaining budget: 429', [$r->status, $r->headers['Retry-After'] ?? null, $decode($r)['error']['code'] ?? null], [429, '60', -32000]);
+$charged = [];
+$charging->handle('POST', [], '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}}');
+$charging->handle('POST', [], (string) json_encode([$callMsg(1), ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'ping']]));
+check('single call and a batch with one call: no extra charge', $charged, []);
+$r = $charging->handle('POST', [], (string) json_encode(array_map($callMsg, range(1, 11))));
+check('batch over MAX_BATCH: refused by the server, not charged', [$r->status, $decode($r)['error']['code'] ?? null, $charged], [200, -32600, []]);
+
+// CORS (I2).
+$r = $transport->handle('OPTIONS', ['origin' => 'https://client.example', 'access-control-request-method' => 'POST'], '');
+check('preflight from an allowed origin: 204', $r->status, 204);
+check('preflight: origin echoed', $r->headers['Access-Control-Allow-Origin'] ?? null, 'https://client.example');
+check('preflight: methods', $r->headers['Access-Control-Allow-Methods'] ?? null, 'POST, OPTIONS');
+foreach (['Content-Type', 'MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name', 'Mcp-Session-Id', 'Last-Event-ID'] as $h) {
+	check("preflight allows header $h", str_contains($r->headers['Access-Control-Allow-Headers'] ?? '', $h), true);
+}
+check('preflight: Max-Age', $r->headers['Access-Control-Max-Age'] ?? null, '7200');
+check('preflight: Vary Origin', $r->headers['Vary'] ?? null, 'Origin');
+$r = $transport->handle('OPTIONS', ['origin' => 'https://evil.example'], '');
+check('preflight from a foreign origin: 403 without CORS headers', [$r->status, isset($r->headers['Access-Control-Allow-Origin'])], [403, false]);
+$r = $transport->handle('POST', ['origin' => 'https://client.example'], $ping);
+check('POST from an allowed origin: ACAO + Vary', [$r->status, $r->headers['Access-Control-Allow-Origin'] ?? null, $r->headers['Vary'] ?? null], [200, 'https://client.example', 'Origin']);
+$r = $transport->handle('POST', ['origin' => 'https://site.example'], $ping);
+check('POST from the site origin: ACAO', $r->headers['Access-Control-Allow-Origin'] ?? null, 'https://site.example');
+$r = $transport->handle('POST', [], $ping);
+check('no Origin: no CORS headers', isset($r->headers['Access-Control-Allow-Origin']) || isset($r->headers['Vary']), false);
+$r = $transport->handle('OPTIONS', [], '');
+check('OPTIONS without Origin: no preflight headers', isset($r->headers['Access-Control-Allow-Methods']), false);
+check('corsHeaders for a foreign origin: none', Transport::corsHeaders('https://evil.example', ['https://client.example'], 'https://site.example'), []);
+check('corsHeaders exposes Retry-After', Transport::corsHeaders('https://client.example', ['https://client.example'], 'https://site.example')['Access-Control-Expose-Headers'] ?? null, 'Retry-After');
+
 // Path check.
 check('isMcpPath /mcp', PublicMcp::isMcpPath('/mcp', ''), true);
 check('isMcpPath /mcp/', PublicMcp::isMcpPath('/mcp/', ''), true);

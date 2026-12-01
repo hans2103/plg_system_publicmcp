@@ -42,4 +42,13 @@ $noStore = new LogThrottle(static fn (string $k): bool => false, static function
 });
 check('failing marker store does not throw', $noStore->allow('a'), true);
 
+$markers = [];
+$fail    = static fn (string $msg): \RuntimeException => new \RuntimeException($msg);
+$a       = $fail('LIKE \'%term-one%\' failed');
+$b       = $fail('LIKE \'%term-two%\' failed');
+check('keyFor ignores the message (M12)', LogThrottle::keyFor('Tool failed', $a), LogThrottle::keyFor('Tool failed', $b));
+check('keyFor holds what, class and file:line', LogThrottle::keyFor('Tool failed', $a), 'Tool failed|RuntimeException|' . __FILE__ . ':' . $a->getLine());
+check('same failure site with another message is throttled', [$throttle->allow(LogThrottle::keyFor('Tool failed', $a)), $throttle->allow(LogThrottle::keyFor('Tool failed', $b))], [true, false]);
+check('another "what" is a separate key', $throttle->allow(LogThrottle::keyFor('Tool cache failed', $a)), true);
+
 finish('LogThrottleTest');

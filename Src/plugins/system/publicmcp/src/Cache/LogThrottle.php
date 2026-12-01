@@ -17,7 +17,7 @@ namespace HKweb\Plugin\System\PublicMcp\Cache;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Lets each distinct log message through once per period: a failure that repeats on every request
+ * Lets each distinct failure through once per period: a failure that repeats on every request
  * (an invalid configuration, a broken cache) must not flood the log. The marker storage is injected
  * (a Joomla cache group whose lifetime is the period); when it fails the message is logged anyway.
  *
@@ -44,17 +44,34 @@ final class LogThrottle
 	}
 
 	/**
-	 * Tells whether a message may be logged now, and remembers that it was.
+	 * The throttle key of a failure: what failed, the exception class and where it was thrown. The
+	 * message is left out on purpose: one that echoes client input (a database error quoting the
+	 * search term) would otherwise mint a new key, and a log line, per request.
 	 *
-	 * @param   string  $message  The message.
+	 * @param   string      $what  What failed.
+	 * @param   \Throwable  $e     The failure.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function keyFor(string $what, \Throwable $e): string
+	{
+		return $what . '|' . $e::class . '|' . $e->getFile() . ':' . $e->getLine();
+	}
+
+	/**
+	 * Tells whether a failure may be logged now, and remembers that it was.
+	 *
+	 * @param   string  $key  The throttle key (see keyFor()).
 	 *
 	 * @return  boolean
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function allow(string $message): bool
+	public function allow(string $key): bool
 	{
-		$key = sha1($message);
+		$key = sha1($key);
 
 		try {
 			if (($this->seen)($key)) {

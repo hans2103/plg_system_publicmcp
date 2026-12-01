@@ -19,8 +19,9 @@ namespace HKweb\Plugin\System\PublicMcp\Http;
 use HKweb\Plugin\System\PublicMcp\Protocol\JsonRpc;
 
 /**
- * Guarded request flow: rate limit, then serve. Any failure becomes a JSON-RPC internal error
- * (HTTP 500, no exception text), never an HTML error page. No Joomla dependency.
+ * Guarded request flow: offline check, rate limit, then serve. Any failure becomes a JSON-RPC internal
+ * error (HTTP 500, no exception text), never an HTML error page; the failure itself goes to the
+ * error callback (the log). No Joomla dependency.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -32,16 +33,22 @@ final class Endpoint
 	/** @var  callable(): HttpResponse */
 	private $serve;
 
+	/** @var  callable(\Throwable): void|null */
+	private $onError;
+
 	/**
-	 * @param   callable  $allow  Returns false when the client is over the rate limit.
-	 * @param   callable  $serve  Returns the HttpResponse for the request.
+	 * @param   callable       $allow    Returns false when the client is over the rate limit.
+	 * @param   callable       $serve    Returns the HttpResponse for the request.
+	 * @param   callable|null  $onError  fn(\Throwable): void, told about a failure that became a 500.
+	 * @param   boolean        $offline  Whether the site is offline: then nothing is served (503).
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function __construct(callable $allow, callable $serve)
+	public function __construct(callable $allow, callable $serve, ?callable $onError = null, private readonly bool $offline = false)
 	{
-		$this->allow = $allow;
-		$this->serve = $serve;
+		$this->allow   = $allow;
+		$this->serve   = $serve;
+		$this->onError = $onError;
 	}
 
 	/**
@@ -53,22 +60,26 @@ final class Endpoint
 	 */
 	public function run(): HttpResponse
 	{
+		if ($this->offline) {
+			return HttpResponse::error(503, -32000, 'The site is offline for maintenance; retry later', ['Retry-After' => '300']);
+		}
+
 		try {
 			if (!($this->allow)()) {
-				return new HttpResponse(
-					429,
-					['Content-Type' => 'application/json', 'Cache-Control' => 'no-store', 'Retry-After' => '60'],
-					JsonRpc::encode(JsonRpc::error(null, -32000, 'Rate limit exceeded; retry in 60 seconds'))
-				);
+				return HttpResponse::error(429, -32000, 'Rate limit exceeded; retry in 60 seconds', ['Retry-After' => '60']);
 			}
 
 			return ($this->serve)();
-		} catch (\Throwable) {
-			return new HttpResponse(
-				500,
-				['Content-Type' => 'application/json', 'Cache-Control' => 'no-store'],
-				JsonRpc::encode(JsonRpc::error(null, JsonRpc::INTERNAL_ERROR, 'Internal error'))
-			);
+		} catch (\Throwable $e) {
+			if ($this->onError !== null) {
+				try {
+					($this->onError)($e);
+				} catch (\Throwable) {
+					// Reporting must never break the answer.
+				}
+			}
+
+			return HttpResponse::error(500, JsonRpc::INTERNAL_ERROR, 'Internal error');
 		}
 	}
 }

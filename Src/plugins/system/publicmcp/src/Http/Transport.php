@@ -30,18 +30,31 @@ final class Transport
 	/** Largest accepted request body in bytes (64 KiB). */
 	public const MAX_BODY = 65536;
 
+	/** Request headers a browser client may send (CORS preflight answer). */
+	public const CORS_ALLOW_HEADERS = 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID';
+
+	/** Seconds a browser may cache a preflight answer. */
+	public const CORS_MAX_AGE = '7200';
+
+	/** @var  callable(int): bool|null */
+	private $charge;
+
 	/**
 	 * @param   McpServer      $server          The protocol server.
 	 * @param   array<string>  $allowedOrigins  Extra allowed Origin values besides the site origin.
 	 * @param   string         $siteOrigin      The origin of this site (scheme://host[:port]).
+	 * @param   callable|null  $charge          fn(int $units): bool, charges extra work (the tool calls of a
+	 *                                          batch beyond the first) against the rate limit; false = over it.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
 	public function __construct(
 		private readonly McpServer $server,
 		private readonly array $allowedOrigins,
-		private readonly string $siteOrigin
+		private readonly string $siteOrigin,
+		?callable $charge = null
 	) {
+		$this->charge = $charge;
 	}
 
 	/**
@@ -57,14 +70,62 @@ final class Transport
 	 */
 	public function handle(string $method, array $headers, string $body): HttpResponse
 	{
-		if (isset($headers['origin']) && !$this->originAllowed($headers['origin'])) {
+		$origin = $headers['origin'] ?? null;
+
+		if ($origin !== null && !$this->originAllowed($origin)) {
 			return $this->json(403, JsonRpc::error(null, JsonRpc::INVALID_REQUEST, 'Origin not allowed'));
 		}
 
-		$method = strtoupper($method);
+		return $this->route(strtoupper($method), $headers, $body)
+			->withHeaders(self::corsHeaders($origin, $this->allowedOrigins, $this->siteOrigin));
+	}
 
+	/**
+	 * CORS headers for an answer to an allowed Origin (the origin echoed, Vary: Origin); none when the
+	 * request has no Origin or a foreign one.
+	 *
+	 * @param   string|null    $origin          The Origin request header.
+	 * @param   array<string>  $allowedOrigins  Extra allowed origins.
+	 * @param   string         $siteOrigin      The origin of this site.
+	 *
+	 * @return  array<string, string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function corsHeaders(?string $origin, array $allowedOrigins, string $siteOrigin): array
+	{
+		if ($origin === null || ($origin !== $siteOrigin && !\in_array($origin, $allowedOrigins, true))) {
+			return [];
+		}
+
+		return [
+			'Access-Control-Allow-Origin'   => $origin,
+			'Access-Control-Expose-Headers' => 'Retry-After',
+			'Vary'                          => 'Origin',
+		];
+	}
+
+	/**
+	 * Answers a request whose Origin (if any) is allowed.
+	 *
+	 * @param   string                $method   The HTTP method, upper case.
+	 * @param   array<string,string>  $headers  The request headers.
+	 * @param   string                $body     The raw request body.
+	 *
+	 * @return  HttpResponse
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function route(string $method, array $headers, string $body): HttpResponse
+	{
 		if ($method === 'OPTIONS') {
-			return new HttpResponse(204, ['Allow' => 'POST, OPTIONS', 'Cache-Control' => 'no-store'], '');
+			$preflight = isset($headers['origin']) ? [
+				'Access-Control-Allow-Methods' => 'POST, OPTIONS',
+				'Access-Control-Allow-Headers' => self::CORS_ALLOW_HEADERS,
+				'Access-Control-Max-Age'       => self::CORS_MAX_AGE,
+			] : [];
+
+			return new HttpResponse(204, ['Allow' => 'POST, OPTIONS', 'Cache-Control' => 'no-store'] + $preflight, '');
 		}
 
 		if ($method !== 'POST') {
@@ -80,6 +141,15 @@ final class Transport
 		}
 
 		[$valid, $decoded] = JsonRpc::parse($body);
+
+		// Each tool call of a batch beyond the first costs one more unit of the rate limit.
+		if ($valid && \is_array($decoded) && \count($decoded) <= McpServer::MAX_BATCH && $this->charge !== null) {
+			$extra = McpServer::toolCallsIn($decoded) - 1;
+
+			if ($extra > 0 && !($this->charge)($extra)) {
+				return HttpResponse::error(429, -32000, 'Rate limit exceeded; retry in 60 seconds', ['Retry-After' => '60']);
+			}
+		}
 
 		// Broken JSON, batches and anything that is not one object go through the server (legacy semantics).
 		if (!$valid || !$decoded instanceof \stdClass) {

@@ -43,21 +43,23 @@ final class RateLimiter
 	}
 
 	/**
-	 * Counts a request and tells whether it may pass.
+	 * Counts a request (or $cost units of work) and tells whether it may pass. Refused work is not counted.
 	 *
-	 * @param   string  $ip   The client IP address.
-	 * @param   int     $now  The current Unix time.
+	 * @param   string  $ip    The client IP address.
+	 * @param   int     $now   The current Unix time.
+	 * @param   int     $cost  Units to charge, at least 1 (e.g. the extra tool calls of a batch).
 	 *
 	 * @return  boolean
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function allow(string $ip, int $now): bool
+	public function allow(string $ip, int $now, int $cost = 1): bool
 	{
 		if ($this->perMinute <= 0) {
 			return true;
 		}
 
+		$cost   = max(1, $cost);
 		$key    = 'ip_' . hash('sha256', $this->bucketOf($ip));
 		$window = intdiv($now, 60);
 
@@ -70,11 +72,11 @@ final class RateLimiter
 				$count = $stored['count'];
 			}
 
-			if ($count >= $this->perMinute) {
+			if ($count + $cost > $this->perMinute) {
 				return false;
 			}
 
-			($this->store)($key, ['window' => $window, 'count' => $count + 1]);
+			($this->store)($key, ['window' => $window, 'count' => $count + $cost]);
 		} catch (\Throwable) {
 			return true;
 		}

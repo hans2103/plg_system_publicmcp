@@ -16,6 +16,8 @@ namespace HKweb\Plugin\System\PublicMcp\Http;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use HKweb\Plugin\System\PublicMcp\Protocol\JsonRpc;
+
 /**
  * An HTTP response as the transport decides it; the plugin sends it.
  *
@@ -35,5 +37,40 @@ final class HttpResponse
 		public readonly array $headers,
 		public readonly string $body
 	) {
+	}
+
+	/**
+	 * A copy with extra headers (existing ones of the same name are replaced).
+	 *
+	 * @param   array<string, string>  $headers  The headers to add.
+	 *
+	 * @return  self
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function withHeaders(array $headers): self
+	{
+		return $headers === [] ? $this : new self($this->status, array_merge($this->headers, $headers), $this->body);
+	}
+
+	/**
+	 * A JSON-RPC error answer (no id) with JSON content type and no-store.
+	 *
+	 * @param   int                    $status   The HTTP status.
+	 * @param   int                    $code     The JSON-RPC error code.
+	 * @param   string                 $message  The error message.
+	 * @param   array<string, string>  $headers  Extra headers.
+	 *
+	 * @return  self
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function error(int $status, int $code, string $message, array $headers = []): self
+	{
+		return new self(
+			$status,
+			['Content-Type' => 'application/json', 'Cache-Control' => 'no-store'] + $headers,
+			JsonRpc::encode(JsonRpc::error(null, $code, $message))
+		);
 	}
 }

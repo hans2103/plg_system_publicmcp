@@ -136,18 +136,47 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 
 		if (self::isMcpPath($path, $base)) {
 			$serve = fn (): HttpResponse => $this->serve();
+			$what  = 'MCP request failed';
 		} elseif (ServerCard::isCardPath($path, $base)) {
 			$serve = fn (): HttpResponse => $this->serveCard();
+			$what  = 'Server card failed';
 		} else {
 			return;
 		}
 
 		$endpoint = new Endpoint(
 			fn (): bool => $this->rateLimiter()->allow($this->clientIp(), time()),
-			$serve
+			$serve,
+			static function (\Throwable $e) use ($what): void {
+				self::log($what, $e);
+			},
+			(bool) $app->get('offline', false)
 		);
 
-		$this->send($app, $endpoint->run());
+		$response = $endpoint->run();
+
+		// The 429, 500 and 503 answers come from Endpoint, not Transport: give them the CORS headers too.
+		if (self::isMcpPath($path, $base) && !isset($response->headers['Access-Control-Allow-Origin'])) {
+			$response = $response->withHeaders(
+				Transport::corsHeaders($this->requestHeaders()['origin'] ?? null, $this->allowedOrigins(), $this->siteOrigin())
+			);
+		}
+
+		$this->send($app, $response);
+	}
+
+	/**
+	 * The configured extra origins (allowed_origins, one per line, without a trailing slash).
+	 *
+	 * @return  list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function allowedOrigins(): array
+	{
+		$allowed = preg_split('/\R/', (string) $this->params->get('allowed_origins', '')) ?: [];
+
+		return array_values(array_filter(array_map(static fn (string $o): string => rtrim(trim($o), '/'), $allowed)));
 	}
 
 	/**
@@ -379,10 +408,13 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			...$this->tools($collections)
 		);
 
-		$allowed = preg_split('/\R/', (string) $this->params->get('allowed_origins', '')) ?: [];
-		$allowed = array_values(array_filter(array_map(static fn (string $o): string => rtrim(trim($o), '/'), $allowed)));
-
-		$transport = new Transport($server, $allowed, $this->siteOrigin());
+		$ip        = $this->clientIp();
+		$transport = new Transport(
+			$server,
+			$this->allowedOrigins(),
+			$this->siteOrigin(),
+			fn (int $units): bool => $this->rateLimiter()->allow($ip, time(), $units)
+		);
 
 		return $transport->handle(
 			(string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
@@ -589,8 +621,8 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
-	 * Logs a failure with its origin (server-side only; clients never see it), throttled per distinct
-	 * message. Never throws.
+	 * Logs a failure with its origin (server-side only; clients never see it), throttled per
+	 * LogThrottle::keyFor() (what, class, file and line; not the message). Never throws.
 	 *
 	 * @param   string      $what  What failed.
 	 * @param   \Throwable  $e     The failure.
@@ -604,7 +636,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 		$message = $what . ': ' . \get_class($e) . ': ' . $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')';
 
 		try {
-			if (!self::logThrottle()->allow($message)) {
+			if (!self::logThrottle()->allow(LogThrottle::keyFor($what, $e))) {
 				return;
 			}
 		} catch (\Throwable) {

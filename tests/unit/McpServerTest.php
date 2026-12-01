@@ -142,4 +142,30 @@ check('empty batch is -32600', $r['error']['code'], -32600);
 $batch = json_decode((string) $server->handle('[1, {"jsonrpc":"2.0","id":5,"method":"ping"}]'), true);
 check('invalid batch element gives -32600 and others still answer', [$batch[0]['error']['code'], $batch[1]['id']], [-32600, 5]);
 
+echo "batch cap (C1)\n";
+$call = static fn (int $id): array => ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => 'echo', 'arguments' => ['q' => 'x' . $id]]];
+$calls = 0;
+$counting = new McpServer('t', '1', 'i', new FakeTool('echo', static function (array $a) use (&$calls): ToolResult {
+	$calls++;
+
+	return new ToolResult('ok', []);
+}));
+$ten = json_decode((string) $counting->handle(json_encode(array_map($call, range(1, McpServer::MAX_BATCH)))), true);
+check('batch of MAX_BATCH (10) is served', [\count($ten), $calls], [10, 10]);
+$calls = 0;
+$eleven = json_decode((string) $counting->handle(json_encode(array_map($call, range(1, McpServer::MAX_BATCH + 1)))), true);
+check('batch of 11: one -32600, no tool runs', [$eleven['error']['code'] ?? null, array_key_exists('id', $eleven) ? $eleven['id'] : 'x', $calls], [-32600, null, 0]);
+$calls = 0;
+$big = '[' . implode(',', array_map(static fn (int $i): string => (string) json_encode($call($i)), range(1, 640))) . ']';
+check('a batch body just under 64 KiB', \strlen($big) > 60000 && \strlen($big) <= 65536, true);
+$r = json_decode((string) $counting->handle($big), true);
+check('640-call batch runs no tool at all', [$r['error']['code'] ?? null, $calls], [-32600, 0]);
+check('toolCallsIn counts tools/call requests only', McpServer::toolCallsIn(json_decode(json_encode([
+	$call(1),
+	$call(2),
+	['jsonrpc' => '2.0', 'id' => 3, 'method' => 'ping'],
+	['jsonrpc' => '2.0', 'method' => 'tools/call'],
+	5,
+]))), 2);
+
 finish('McpServerTest');

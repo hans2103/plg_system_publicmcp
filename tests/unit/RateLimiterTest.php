@@ -63,4 +63,10 @@ check('IPv6: other /64 is separate', $limiter->allow('2001:db8:1:3::1', 3000), t
 $limiter = $make(1);
 check('IPv4-mapped IPv6 counts as IPv4', [$limiter->allow('1.2.3.4', 10), $limiter->allow('::ffff:1.2.3.4', 10)], [true, false]);
 
+$limiter = $make(5);
+check('cost 3 of 5: allowed', $limiter->allow('7.7.7.7', 100, 3), true);
+check('cost 3 more: refused (6 > 5)', $limiter->allow('7.7.7.7', 100, 3), false);
+check('refused cost is not counted: 2 more fit', [$limiter->allow('7.7.7.7', 100, 2), $limiter->allow('7.7.7.7', 100)], [true, false]);
+check('cost 0 counts as 1', $make(1)->allow('8.8.8.8', 100, 0), true);
+
 finish('RateLimiterTest');

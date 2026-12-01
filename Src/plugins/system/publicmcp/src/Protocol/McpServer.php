@@ -26,6 +26,9 @@ final class McpServer
 	/** Every protocol version this server speaks, newest first. */
 	public const SUPPORTED_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 
+	/** Most messages one batch may hold (batches exist only in protocol 2025-03-26). */
+	public const MAX_BATCH = 10;
+
 	/** Versions of the stateless era (per-request _meta, no initialize). */
 	public const MODERN_VERSIONS = ['2026-07-28'];
 
@@ -62,7 +65,8 @@ final class McpServer
 	}
 
 	/**
-	 * Handles a request body (single request or batch).
+	 * Handles a request body (single request or batch). A batch of more than MAX_BATCH messages is
+	 * refused as a whole with -32600.
 	 *
 	 * @param   string  $body  The raw JSON body.
 	 *
@@ -81,6 +85,13 @@ final class McpServer
 		if (\is_array($decoded)) {
 			if ($decoded === []) {
 				return JsonRpc::encode(JsonRpc::error(null, JsonRpc::INVALID_REQUEST, 'Invalid request'));
+			}
+
+			// One HTTP request must not fan out into hundreds of tool calls.
+			if (\count($decoded) > self::MAX_BATCH) {
+				return JsonRpc::encode(
+					JsonRpc::error(null, JsonRpc::INVALID_REQUEST, 'Batch too large; at most ' . self::MAX_BATCH . ' messages per request')
+				);
 			}
 
 			$responses = [];
@@ -102,6 +113,28 @@ final class McpServer
 		$response = $this->dispatch($decoded);
 
 		return $response === null ? null : JsonRpc::encode($response);
+	}
+
+	/**
+	 * Counts the tool calls in a decoded batch (what the rate limiter charges for beyond the request itself).
+	 *
+	 * @param   array<mixed>  $batch  The decoded JSON array.
+	 *
+	 * @return  integer
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function toolCallsIn(array $batch): int
+	{
+		$count = 0;
+
+		foreach ($batch as $item) {
+			if ($item instanceof \stdClass && ($item->method ?? null) === 'tools/call' && property_exists($item, 'id')) {
+				$count++;
+			}
+		}
+
+		return $count;
 	}
 
 	/**
