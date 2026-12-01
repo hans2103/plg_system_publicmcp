@@ -26,6 +26,7 @@ use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
 use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
 use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
+use HKweb\Plugin\System\PublicMcp\Http\ServerCard;
 use HKweb\Plugin\System\PublicMcp\Http\Transport;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface;
@@ -126,13 +127,24 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	{
 		$app = $this->getApplication();
 
-		if (!$app->isClient('site') || !self::isMcpPath(Uri::getInstance()->getPath(), Uri::base(true))) {
+		if (!$app->isClient('site')) {
+			return;
+		}
+
+		$path = Uri::getInstance()->getPath();
+		$base = Uri::base(true);
+
+		if (self::isMcpPath($path, $base)) {
+			$serve = fn (): HttpResponse => $this->serve();
+		} elseif (ServerCard::isCardPath($path, $base)) {
+			$serve = fn (): HttpResponse => $this->serveCard();
+		} else {
 			return;
 		}
 
 		$endpoint = new Endpoint(
 			fn (): bool => $this->rateLimiter()->allow($this->clientIp(), time()),
-			fn (): HttpResponse => $this->serve()
+			$serve
 		);
 
 		$this->send($app, $endpoint->run());
@@ -377,6 +389,27 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			$this->requestHeaders(),
 			(string) file_get_contents('php://input', false, null, 0, Transport::MAX_BODY + 1)
 		);
+	}
+
+	/**
+	 * Answers the server card request: served under the same conditions as /mcp (plugin enabled,
+	 * same rate limit), with the absolute endpoint URL, the configured name and description and the
+	 * manifest version.
+	 *
+	 * @return  HttpResponse
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function serveCard(): HttpResponse
+	{
+		$card = ServerCard::build(
+			trim((string) $this->params->get('server_name', '')),
+			trim((string) $this->params->get('server_description', '')),
+			$this->pluginVersion(),
+			rtrim(Uri::root(), '/') . '/mcp'
+		);
+
+		return ServerCard::respond((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $card);
 	}
 
 	/**
