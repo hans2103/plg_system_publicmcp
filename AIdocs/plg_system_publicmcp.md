@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: `Content/` added: `ContentRepository` (guest-visible content query), `ItemRow`, `Page`; integration tests in `tests/integration/` (issue #000)
 - 2026-12-01: invalid collections block saving (`onExtensionBeforeSave`), blank rows are skipped, `collections()` memoised and logs the reason (issue #000)
 - 2026-12-01: collections in the settings: `Config/` (Collection, EventMapping, CollectionConfig), subform `collections` in the manifest (issue #000)
 - 2026-12-01: `/mcp` guarded by `Endpoint` (failures -> JSON-RPC -32603, HTTP 500); rate limiter fails open, IPv6 per /64; version from manifest; site origin from Uri::root() (issue #000)
@@ -11,7 +12,7 @@
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: 9c6fdc8
+Verified against: 4fa43c3
 Covers:
 - package.xml
 - package_script.php
@@ -55,3 +56,15 @@ Covers:
 - Category and tag ids become unique positive ints; `exposed_fields` and `location_fields` are comma lists (trimmed, empties dropped); empty optional event fields become null. Title falls back to the name.
 - Manifest: subform `collections` (inline `<form>`), event fields use `showon="type:events"`. `PublicMcp::collections()` returns the parsed set (memoised per request), or `[]` on an invalid config (never throws; logs a warning in category `plg_system_publicmcp`); no tool uses it yet.
 - A row whose values are all empty (ignoring the defaulted `type`, `include_subcategories`, `start_source`), i.e. a just added row, is skipped. Any other invalid row fails the whole config (all or nothing). `onExtensionBeforeSave` (context `com_plugins.plugin`, this plugin only) runs `CollectionConfig::fromRaw()` on the submitted params and, on `InvalidArgumentException`, sets the table error and adds result `false`: the save is blocked and the admin sees the reason.
+
+## Content (`src/Content/`)
+
+- `ContentRepository(DatabaseInterface, guestViewLevels, siteLanguage, siteTz, now)`: `latest()` (publish_up, else created, DESC), `upcoming()` (events, start ASC), `search()`, `find()`. Results are `Page(items, nextCursor)`; the cursor is `base64_encode((string) nextOffset)`, null on the last page (one extra row is fetched to know). Invalid input throws `InvalidArgumentException`: bad `YYYY-MM-DD`, `to` before `from`, limit < 1, offset < 0, search term empty or over 200 characters, unknown tag, `upcoming()` on a non-events collection, empty view levels.
+- Visibility, in SQL on every query (`visibility()`): `a.state = 1`; `publish_up` NULL or <= now and `publish_down` NULL or > now (UTC); `a.access` and `c.access` in the guest levels; `a.language` in (site language, `*`); `c.extension = 'com_content'`, `c.published = 1`; and `NOT EXISTS` an ancestor-or-self category (`anc.lft <= c.lft AND anc.rgt >= c.rgt AND anc.parent_id > 0`) that is unpublished or outside the guest levels, so a published category under an unpublished parent leaks nothing. Relies on a consistent nested set.
+- Membership: `a.catid IN (ids)`, or for `includeSubcategories` an `EXISTS` on a collection category whose lft/rgt encloses `c`. No categories: `1 = 0`.
+- Events window: local midnight of `from` and of the day after `to` (site timezone) converted to UTC in PHP, no `CONVERT_TZ`. Condition `(start >= from OR endDate >= fromDate) AND start < toNext`. End date: `EXISTS` on `#__fields_values` of the `endDateField` whose first 10 characters match `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` and are >= `fromDate`, so blank, `0000-00-00` and unparseable values count as no end date. `field:<name>` start: the first 10 characters of that field (same pattern) compared with local date strings; an unknown or non-public start field gives an empty page.
+- Tags filter: aliases must be published, guest-accessible children of `tagGroupParentIds`, else `InvalidArgumentException`; one `EXISTS` per group (OR inside, AND between groups).
+- Search: `title`, `introtext`, `fulltext`, `metadesc` `LIKE $db->quote('%' . $db->escape($term, true) . '%', false)`, with backslashes doubled first (a lone `\` would otherwise escape the trailing `%`).
+- `ItemRow::$fieldValues`: only published, guest-accessible `com_content.article` fields named in `exposedFields` or the event mapping of the collections the item is in (a list when a field has several values). `$tags`: published, guest-accessible tags (`#__contentitem_tag_map`, type `com_content.article`). `$collections`: names of the requested collections the item is in (extra to the plan, for `get_item`).
+- Field-value joins compare `fv.item_id` (varchar) with `a.id` without a cast length: `CAST(… AS CHAR(n))` clashed with the column collation on MariaDB (`Illegal mix of collations`).
+- Integration tests: `bash tests/integration/run.sh` stages `tests/integration/` and the plugin `src/` in `<ddev project>/publicmcp-tests/` (outside the docroot, removed afterwards) and runs each `*Test.php` with `ddev exec`. Site: `PUBLICMCP_JOOMLA_DIR`, default the `oeteldonk-cr` copy. `Fixture` inserts only `publicmcp-fixture-*` rows (categories/tags above the current max `rgt`, so existing rows never move) and deletes exactly those in `finally`.

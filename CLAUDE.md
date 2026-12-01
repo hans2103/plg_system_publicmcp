@@ -42,6 +42,7 @@ bash package.sh [version]          # build packages/{version}/pkg_publicmcp-{ver
 bash bin/preflight.sh              # lint, manifests, versions, secrets, AIdocs, strict_types (read-only)
 bash bin/deploy-ddev.sh [-n] [-y]  # rsync the plugin (DEV_LINKS) into the local Joomla site
 for f in tests/unit/*.php; do php "$f" || echo "FAIL $f"; done   # plain-PHP unit tests, no PHPUnit
+bash tests/integration/run.sh      # DB integration tests in ddev (PUBLICMCP_JOOMLA_DIR, see AIdocs)
 ```
 
 `bin/` is byte-identical in every HKweb Joomla repo (reference: `hkweb_adventcalendar`). Everything that differs per repo is a variable in `scripts.conf`; change a script in one repo and copy it to the others, never fork it.
