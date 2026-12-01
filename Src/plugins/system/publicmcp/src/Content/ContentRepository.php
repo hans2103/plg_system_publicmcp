@@ -29,7 +29,9 @@ use Joomla\Database\ParameterType;
  * publish_up/publish_down window, in a guest view level and in the site language or '*'; its
  * category is a published com_content category in a guest view level, and so is every ancestor
  * category (nested set: no row with lft <= c.lft and rgt >= c.rgt, other than the root, may be
- * unpublished or restricted). All values are bound parameters; the search term is the only
+ * unpublished or restricted); a category outside the nested set (lft <= 0 or rgt <= lft) fails
+ * closed. Field values need a published, guest-accessible field and field group, assigned to the
+ * item's category (or an ancestor, or all). All values are bound parameters; the search term is the only
  * quoted literal (LIKE pattern with %, _ and \ escaped).
  *
  * @since  __DEPLOY_VERSION__
@@ -42,6 +44,13 @@ final class ContentRepository
 	 * @since  __DEPLOY_VERSION__
 	 */
 	public const MAX_QUERY_LENGTH = 200;
+
+	/**
+	 * Hard upper bound on a page size; larger limits are clamped to it.
+	 *
+	 * @since  __DEPLOY_VERSION__
+	 */
+	public const MAX_LIMIT = 100;
 
 	private const CONTEXT = 'com_content.article';
 
@@ -166,7 +175,8 @@ final class ContentRepository
 			$startOn = '(' . $startOn . ' OR ' . $this->endDateOnOrAfter($query, $endIds, $from->format('Y-m-d')) . ')';
 		}
 
-		$query->where($startOn);
+		// An item without a (valid) start is never listed, even when its end date qualifies.
+		$query->where($start() . ' IS NOT NULL')->where($startOn);
 
 		if ($toNext !== null) {
 			$query->where($start() . ' < ' . $bound($toNext));
@@ -303,6 +313,9 @@ final class ContentRepository
 			->whereIn($db->quoteName('a.language'), [$this->siteLanguage, '*'], ParameterType::STRING)
 			->where($db->quoteName('c.extension') . ' = ' . $this->param($query, 'com_content'))
 			->where($db->quoteName('c.published') . ' = 1')
+			// A category outside the nested set (lft/rgt not filled) cannot prove its ancestors: hide it.
+			->where($db->quoteName('c.lft') . ' > 0')
+			->where($db->quoteName('c.rgt') . ' > ' . $db->quoteName('c.lft'))
 			->whereIn($db->quoteName('c.access'), $this->levels)
 			->where(
 				'NOT EXISTS (SELECT 1 FROM ' . $db->quoteName('#__categories', 'anc')
@@ -403,6 +416,7 @@ final class ContentRepository
 		return fn (): string => '(SELECT MIN(' . $this->datePart('fs.value') . ') FROM ' . $this->db->quoteName('#__fields_values', 'fs')
 			. ' WHERE ' . $this->db->quoteName('fs.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
 			. ' AND ' . $this->db->quoteName('fs.field_id') . ' IN (' . implode(',', $query->bindArray($ids)) . ')'
+			. ' AND ' . $this->fieldAssigned($this->db->quoteName('fs.field_id'), 'c')
 			. ' AND ' . $this->datePart('fs.value') . $query->regexp($this->param($query, self::DATE_REGEXP)) . ')';
 	}
 
@@ -423,6 +437,7 @@ final class ContentRepository
 		return 'EXISTS (SELECT 1 FROM ' . $this->db->quoteName('#__fields_values', 'fe')
 			. ' WHERE ' . $this->db->quoteName('fe.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
 			. ' AND ' . $this->db->quoteName('fe.field_id') . ' IN (' . implode(',', $query->bindArray($fieldIds)) . ')'
+			. ' AND ' . $this->fieldAssigned($this->db->quoteName('fe.field_id'), 'c')
 			. ' AND ' . $this->datePart('fe.value') . $query->regexp($this->param($query, self::DATE_REGEXP))
 			. ' AND ' . $this->datePart('fe.value') . ' >= ' . $this->param($query, $fromDate) . ')';
 	}
@@ -439,6 +454,32 @@ final class ContentRepository
 	private function datePart(string $column): string
 	{
 		return 'SUBSTRING(' . $this->db->quoteName($column) . ', 1, 10)';
+	}
+
+	/**
+	 * SQL condition: the field applies to the item's category, as core com_fields decides it. A field
+	 * without #__fields_categories rows, or with a row for category 0, applies everywhere; otherwise
+	 * one of its categories must be the item's category or an ancestor of it.
+	 *
+	 * @param   string  $fieldId   SQL expression of the field id.
+	 * @param   string  $catAlias  Alias of the item's #__categories row in the outer query.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function fieldAssigned(string $fieldId, string $catAlias): string
+	{
+		$db = $this->db;
+
+		return '(NOT EXISTS (SELECT 1 FROM ' . $db->quoteName('#__fields_categories', 'fca')
+			. ' WHERE ' . $db->quoteName('fca.field_id') . ' = ' . $fieldId . ')'
+			. ' OR EXISTS (SELECT 1 FROM ' . $db->quoteName('#__fields_categories', 'fcb')
+			. ' LEFT JOIN ' . $db->quoteName('#__categories', 'fcc') . ' ON ' . $db->quoteName('fcc.id') . ' = ' . $db->quoteName('fcb.category_id')
+			. ' WHERE ' . $db->quoteName('fcb.field_id') . ' = ' . $fieldId
+			. ' AND (' . $db->quoteName('fcb.category_id') . ' = 0'
+			. ' OR (' . $db->quoteName('fcc.lft') . ' <= ' . $db->quoteName($catAlias . '.lft')
+			. ' AND ' . $db->quoteName('fcc.rgt') . ' >= ' . $db->quoteName($catAlias . '.rgt') . '))))';
 	}
 
 	/**
@@ -464,7 +505,8 @@ final class ContentRepository
 	}
 
 	/**
-	 * Base query on #__fields (alias f): published, guest-accessible article fields with these names.
+	 * Base query on #__fields (alias f, group g): published, guest-accessible article fields with these
+	 * names whose field group (if any) is published and guest-accessible too.
 	 *
 	 * @param   list<string>  $names  Field names (non-empty).
 	 *
@@ -474,11 +516,21 @@ final class ContentRepository
 	 */
 	private function fieldQuery(array $names): DatabaseQuery
 	{
-		$query = $this->db->getQuery(true)->from($this->db->quoteName('#__fields', 'f'));
-		$query->where($this->db->quoteName('f.context') . ' = ' . $this->param($query, self::CONTEXT))
-			->where($this->db->quoteName('f.state') . ' = 1')
-			->whereIn($this->db->quoteName('f.access'), $this->levels)
-			->whereIn($this->db->quoteName('f.name'), $names, ParameterType::STRING);
+		$db    = $this->db;
+		$query = $db->getQuery(true)
+			->from($db->quoteName('#__fields', 'f'))
+			->join('LEFT', $db->quoteName('#__fields_groups', 'g'), $db->quoteName('g.id') . ' = ' . $db->quoteName('f.group_id'));
+		$query->where($db->quoteName('f.context') . ' = ' . $this->param($query, self::CONTEXT))
+			->where($db->quoteName('f.state') . ' = 1')
+			->whereIn($db->quoteName('f.access'), $this->levels)
+			->whereIn($db->quoteName('f.name'), $names, ParameterType::STRING)
+			// As core FieldsModel: a field in a group needs that group published and guest-accessible
+			// (a group_id without a group row fails closed: g.state is NULL).
+			->where('(' . $db->quoteName('f.group_id') . ' = 0 OR ' . $db->quoteName('g.state') . ' = 1)')
+			->where(
+				'(' . $db->quoteName('f.group_id') . ' = 0 OR ' . $db->quoteName('g.access')
+				. ' IN (' . implode(',', $query->bindArray($this->levels)) . '))'
+			);
 
 		return $query;
 	}
@@ -539,7 +591,7 @@ final class ContentRepository
 	 *
 	 * @param   DatabaseQuery     $query        The query.
 	 * @param   list<Collection>  $collections  The collections asked for.
-	 * @param   int               $limit        Page size, at least 1.
+	 * @param   int               $limit        Page size, at least 1 (clamped to MAX_LIMIT).
 	 * @param   int               $offset       Rows to skip, at least 0.
 	 *
 	 * @return  Page
@@ -551,6 +603,8 @@ final class ContentRepository
 		if ($limit < 1 || $offset < 0) {
 			throw new \InvalidArgumentException('Invalid limit or offset.');
 		}
+
+		$limit = min($limit, self::MAX_LIMIT);
 
 		$query->setLimit($limit + 1, $offset);
 		$rows    = $this->db->setQuery($query)->loadObjectList();
@@ -714,7 +768,7 @@ final class ContentRepository
 	}
 
 	/**
-	 * Raw values of the named (published, guest-accessible) fields for these items.
+	 * Raw values of the named (published, guest-accessible, assigned to the item's category) fields.
 	 *
 	 * @param   list<int>     $ids    Item ids.
 	 * @param   list<string>  $names  Field names.
@@ -732,8 +786,11 @@ final class ContentRepository
 		$db    = $this->db;
 		$query = $this->fieldQuery($names)
 			->select($db->quoteName(['v.item_id', 'f.name', 'v.value']))
-			->join('INNER', $db->quoteName('#__fields_values', 'v'), $db->quoteName('v.field_id') . ' = ' . $db->quoteName('f.id'));
-		$query->whereIn($db->quoteName('v.item_id'), array_map('strval', $ids), ParameterType::STRING)
+			->join('INNER', $db->quoteName('#__fields_values', 'v'), $db->quoteName('v.field_id') . ' = ' . $db->quoteName('f.id'))
+			->join('INNER', $db->quoteName('#__content', 'vi'), $db->quoteName('vi.id') . ' = ' . $db->quoteName('v.item_id'))
+			->join('INNER', $db->quoteName('#__categories', 'vc'), $db->quoteName('vc.id') . ' = ' . $db->quoteName('vi.catid'));
+		$query->where($this->fieldAssigned($db->quoteName('f.id'), 'vc'))
+			->whereIn($db->quoteName('v.item_id'), array_map('strval', $ids), ParameterType::STRING)
 			->order($db->quoteName(['v.item_id', 'f.name']));
 
 		$values = [];

@@ -43,6 +43,17 @@ try {
 	$exposed = $fx->field('exposed');
 	$hidden  = $fx->field('hidden');
 	$offline = $fx->field('unpublished-field', 0);
+	// Field groups and category assignment (core FieldsModel rules).
+	$inGroupOff = $fx->field('in-unpublished-group', 1, 1, $fx->fieldGroup('group-off', 0));
+	$inGroupReg = $fx->field('in-restricted-group', 1, 1, $fx->fieldGroup('group-restricted', 1, $restricted));
+	$inGroupOk  = $fx->field('in-public-group', 1, 1, $fx->fieldGroup('group-ok'));
+	$elsewhere  = $fx->field('assigned-elsewhere');
+	$toRoot     = $fx->field('assigned-to-root');
+	$toAll      = $fx->field('assigned-all');
+	$fx->fieldCategory($elsewhere, $o['id']);
+	$fx->fieldCategory($toRoot, $r['id']);
+	$fx->fieldCategory($toAll, 0);
+	$fx->fieldCategory($toAll, $o['id']);
 
 	$visible = $fx->article('visible', $r['id'], [
 		'title'     => 'PublicMCP fixture visible publicmcptoken',
@@ -73,6 +84,15 @@ try {
 	$fx->fieldValue($exposed, $visible, 'open waarde');
 	$fx->fieldValue($hidden, $visible, 'geheime waarde');
 	$fx->fieldValue($offline, $visible, 'uit waarde');
+	$fx->fieldValue($inGroupOff, $visible, 'groep uit');
+	$fx->fieldValue($inGroupReg, $visible, 'groep beperkt');
+	$fx->fieldValue($inGroupOk, $visible, 'groep open');
+	$fx->fieldValue($elsewhere, $visible, 'andere categorie');
+	$fx->fieldValue($toAll, $visible, 'overal');
+	$fx->fieldValue($toRoot, $inSub, 'bovenliggende categorie');
+
+	$broken        = $fx->brokenCategory('broken-nested-set');
+	$inBroken      = $fx->article('in-broken-category', $broken, ['title' => 'publicmcptoken broken']);
 
 	$tagGroup = $fx->tag('group', span: 2);
 	$tagOk    = $fx->tag('ok', $tagGroup);
@@ -91,7 +111,8 @@ try {
 		[],
 		null
 	);
-	$withSub    = $collection('fixture', [$r['id']], true, [$exposed, $offline]);
+	$withSub    = $collection('fixture', [$r['id']], true, [$exposed, $offline, $inGroupOff, $inGroupReg, $inGroupOk, $elsewhere, $toRoot, $toAll]);
+	$brokenColl = $collection('fixture_broken', [$broken], false);
 	$withoutSub = $collection('fixture_flat', [$r['id']], false);
 	$other      = $collection('fixture_other', [$o['id']], false);
 
@@ -136,6 +157,15 @@ try {
 	check('exposed field present', $row?->fieldValues[$exposed] ?? null, 'open waarde');
 	check('field not in exposedFields absent', \array_key_exists($hidden, $row?->fieldValues ?? []), false);
 	check('unpublished field absent even when exposed', \array_key_exists($offline, $row?->fieldValues ?? []), false);
+	check('field in an unpublished group absent', \array_key_exists($inGroupOff, $row?->fieldValues ?? []), false);
+	check('field in a restricted-access group absent', \array_key_exists($inGroupReg, $row?->fieldValues ?? []), false);
+	check('field in a published public group present', $row?->fieldValues[$inGroupOk] ?? null, 'groep open');
+	check('field assigned to another category absent', \array_key_exists($elsewhere, $row?->fieldValues ?? []), false);
+	check('field assigned to category 0 (all) present', $row?->fieldValues[$toAll] ?? null, 'overal');
+	check('field assigned to an ancestor category present', $repo->find([$withSub], $inSub)?->fieldValues[$toRoot] ?? null, 'bovenliggende categorie');
+	check('category outside the nested set fails closed', $repo->find([$brokenColl], $inBroken), null);
+	check('limit above MAX_LIMIT is clamped, not an error', thrownBy(static fn () => $repo->latest($withSub, null, null, 100000, 0)), null);
+	check('MAX_LIMIT is 100', ContentRepository::MAX_LIMIT, 100);
 	check('only the published tag', array_column($row?->tags ?? [], 'alias'), [Fixture::PREFIX . 'ok']);
 	check('tag carries parent_id', $row?->tags[0]['parent_id'] ?? null, $tagGroup['id']);
 	check('collections the item is in', $row?->collections, ['fixture']);

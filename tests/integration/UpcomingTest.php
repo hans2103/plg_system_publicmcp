@@ -113,7 +113,26 @@ try {
 	check('field start: today only', $ids($repo->upcoming($byField, $day(0), $day(0), [], 20, 0)->items), [$fToday]);
 	check('field start: from today', $ids($repo->upcoming($byField, $day(0), null, [], 20, 0)->items), [$fToday, $fTomorrow]);
 	check('field start: invalid or missing value never upcoming', array_intersect([$fGarbage, $fNone], $ids($repo->upcoming($byField, '2000-01-01', null, [], 20, 0)->items)), []);
+	$fNoStart = $fx->article('field-no-start-with-end', $byFld['id'], ['created' => $at(-3, '12:00:00')]);
+	$fx->fieldValue($edate, $fNoStart, $day(1));
+	$byFieldEnd = new Collection('fixture_byfield_end', 'F', '', 'events', [$byFld['id']], false, [], [], new EventMapping('field:' . $start, $edate, null, null, []));
+	check('field start: no start value but a valid end date is not listed', $ids($repo->upcoming($byFieldEnd, $day(0), null, [], 20, 0)->items), [$fToday, $fTomorrow]);
 	check('field start value is in fieldValues', $repo->find([$byField], $fToday)?->fieldValues[$start] ?? null, $day(0) . ' 00:00:00');
+
+	echo "\nEnd-date field must be public and assigned\n";
+	$hiddenCat  = $fx->category('events-hidden-end');
+	$endOffGrp  = $fx->field('edate-unpublished-group', 1, 1, $fx->fieldGroup('event-group-off', 0));
+	$endRegGrp  = $fx->field('edate-restricted-group', 1, 1, $fx->fieldGroup('event-group-restricted', 1, max($guestViewLevels) + 1000));
+	$endElse    = $fx->field('edate-assigned-elsewhere');
+	$fx->fieldCategory($endElse, $byFld['id']);
+
+	foreach (['unpublished group' => $endOffGrp, 'restricted group' => $endRegGrp, 'assigned to another category' => $endElse] as $why => $field) {
+		$item = $fx->article('end-' . $why, $hiddenCat['id'], ['alias' => Fixture::PREFIX . 'end-' . md5($why), 'created' => $at(-3, '20:00:00')]);
+		$fx->fieldValue($field, $item, $day(1));
+		$coll = new Collection('fixture_hidden_end', 'H', '', 'events', [$hiddenCat['id']], false, [], [], new EventMapping('created', $field, null, null, []));
+		check("end date in a field in a $why does not keep the item upcoming", $ids($repo->upcoming($coll, $day(0), null, [], 20, 0)->items), []);
+		check("and its value is not in fieldValues ($why)", \array_key_exists($field, $repo->find([$coll], $item)?->fieldValues ?? []), false);
+	}
 
 	echo "\nTag filter: OR within a group, AND between groups\n";
 	$g1 = $fx->tag('g1', span: 3);

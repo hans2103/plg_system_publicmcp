@@ -17,7 +17,7 @@ final class Fixture
 	public const PREFIX = 'publicmcp-fixture-';
 
 	/** @var array<string, list<int>> */
-	private array $ids = ['content' => [], 'categories' => [], 'tags' => [], 'fields' => []];
+	private array $ids = ['content' => [], 'categories' => [], 'tags' => [], 'fields' => [], 'groups' => []];
 
 	private int $nextCategoryLft;
 
@@ -183,11 +183,12 @@ final class Fixture
 	/**
 	 * Inserts a com_content.article custom field; returns its name (prefixed).
 	 */
-	public function field(string $slug, int $state = 1, int $access = 1): string
+	public function field(string $slug, int $state = 1, int $access = 1, int $groupId = 0): string
 	{
 		$now = gmdate('Y-m-d H:i:s');
 		$row = (object) [
 			'context'       => 'com_content.article',
+			'group_id'      => $groupId,
 			'title'         => 'PublicMCP fixture ' . $slug,
 			'name'          => self::PREFIX . $slug,
 			'label'         => 'PublicMCP fixture ' . $slug,
@@ -207,6 +208,49 @@ final class Fixture
 		return self::PREFIX . $slug;
 	}
 
+	/**
+	 * Inserts a com_content.article field group (title prefixed); returns its id.
+	 */
+	public function fieldGroup(string $slug, int $state = 1, int $access = 1): int
+	{
+		$now = gmdate('Y-m-d H:i:s');
+		$row = (object) [
+			'context'     => 'com_content.article',
+			'title'       => self::PREFIX . $slug,
+			'description' => '',
+			'state'       => $state,
+			'params'      => '{}',
+			'language'    => '*',
+			'created'     => $now,
+			'modified'    => $now,
+			'access'      => $access,
+		];
+		$this->db->insertObject('#__fields_groups', $row, 'id');
+		$this->ids['groups'][] = (int) $row->id;
+
+		return (int) $row->id;
+	}
+
+	/**
+	 * Assigns one of the fixture's fields to a category (0 = all categories).
+	 */
+	public function fieldCategory(string $fieldName, int $categoryId): void
+	{
+		$row = (object) ['field_id' => $this->fieldId($fieldName), 'category_id' => $categoryId];
+		$this->db->insertObject('#__fields_categories', $row);
+	}
+
+	/**
+	 * Inserts a published, public com_content category outside the nested set (lft = rgt = 0).
+	 */
+	public function brokenCategory(string $slug): int
+	{
+		$category = $this->category($slug);
+		$this->exec('UPDATE #__categories SET lft = 0, rgt = 0 WHERE id = ' . (int) $category['id']);
+
+		return $category['id'];
+	}
+
 	public function fieldValue(string $fieldName, int $articleId, string $value): void
 	{
 		$fieldId = $this->fieldId($fieldName);
@@ -220,7 +264,8 @@ final class Fixture
 	public function cleanup(): void
 	{
 		$this->deleteRows($this->ids['content'], $this->ids['categories'], $this->ids['tags'], $this->ids['fields']);
-		$this->ids = ['content' => [], 'categories' => [], 'tags' => [], 'fields' => []];
+		$this->deleteGroups($this->ids['groups']);
+		$this->ids = ['content' => [], 'categories' => [], 'tags' => [], 'fields' => [], 'groups' => []];
 	}
 
 	/**
@@ -243,6 +288,7 @@ final class Fixture
 			$ids('#__tags', 'alias'),
 			$ids('#__fields', 'name', ' AND ' . $this->db->quoteName('context') . ' = ' . $this->db->quote('com_content.article'))
 		);
+		$this->deleteGroups($ids('#__fields_groups', 'title'));
 	}
 
 	/**
@@ -256,6 +302,7 @@ final class Fixture
 		$in = static fn (array $ids): string => implode(',', array_map('intval', $ids));
 
 		if ($fields !== []) {
+			$this->exec('DELETE FROM #__fields_categories WHERE field_id IN (' . $in($fields) . ')');
 			$this->exec('DELETE FROM #__fields_values WHERE field_id IN (' . $in($fields) . ')');
 			$this->exec('DELETE FROM #__fields WHERE id IN (' . $in($fields) . ')');
 		}
@@ -275,6 +322,16 @@ final class Fixture
 
 		if ($categories !== []) {
 			$this->exec('DELETE FROM #__categories WHERE id IN (' . $in($categories) . ')');
+		}
+	}
+
+	/**
+	 * @param   list<int>  $groups  Fixture field-group ids (their fields are deleted first).
+	 */
+	private function deleteGroups(array $groups): void
+	{
+		if ($groups !== []) {
+			$this->exec('DELETE FROM #__fields_groups WHERE id IN (' . implode(',', array_map('intval', $groups)) . ')');
 		}
 	}
 
