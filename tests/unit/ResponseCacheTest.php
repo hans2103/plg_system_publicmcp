@@ -33,9 +33,12 @@ $make  = static function (int $minutes, ?callable $onError = null) use (&$store)
 	);
 };
 
-check('key is sha1(method . json(arguments))', ResponseCache::key('search', ['query' => 'optocht']), sha1('search{"query":"optocht"}'));
-check('key differs per argument', ResponseCache::key('search', ['query' => 'a']) !== ResponseCache::key('search', ['query' => 'b']), true);
-check('key differs per method', ResponseCache::key('search', []) !== ResponseCache::key('get_item', []), true);
+$root = 'https://www.example.org/';
+check('key is sha1(method . json(arguments) . |root|language)', ResponseCache::key('search', ['query' => 'optocht'], $root, 'nl-NL'), sha1('search{"query":"optocht"}|https://www.example.org/|nl-NL'));
+check('key differs per argument', ResponseCache::key('search', ['query' => 'a'], $root, 'nl-NL') !== ResponseCache::key('search', ['query' => 'b'], $root, 'nl-NL'), true);
+check('key differs per method', ResponseCache::key('search', [], $root, 'nl-NL') !== ResponseCache::key('get_item', [], $root, 'nl-NL'), true);
+check('key differs per site root (foreign Host header)', ResponseCache::key('search', [], $root, 'nl-NL') !== ResponseCache::key('search', [], 'https://evil.example/', 'nl-NL'), true);
+check('key differs per language', ResponseCache::key('search', [], $root, 'nl-NL') !== ResponseCache::key('search', [], $root, 'en-GB'), true);
 check('group name', ResponseCache::GROUP, 'plg_system_publicmcp');
 
 $calls   = 0;
@@ -132,13 +135,13 @@ $tool = new class ($runs) implements ToolInterface {
 };
 
 $store  = [];
-$cached = new CachedTool($tool, $make(5));
+$cached = new CachedTool($tool, $make(5), 'https://www.example.org/', 'nl-NL');
 $first  = $cached->call(['a' => 1]);
 $second = $cached->call(['a' => 1]);
 check('CachedTool: inner ran once for identical calls', $runs, 1);
 check('CachedTool: same text', $second->text, $first->text);
 check('CachedTool: structured survives, {} stays {}', json_encode($second->structured), '{"item":{"fields":{},"tags":[]},"n":1}');
-check('CachedTool: stored under the documented key', isset($store[ResponseCache::key('demo', ['a' => 1])]), true);
+check('CachedTool: stored under the documented key', isset($store[ResponseCache::key('demo', ['a' => 1], 'https://www.example.org/', 'nl-NL')]), true);
 check('CachedTool: passes name/description/schema', [$cached->name(), $cached->description(), json_encode($cached->inputSchema())], ['demo', 'Demo', '{"type":"object","properties":{},"additionalProperties":false}']);
 
 $errorsSeen = 0;
@@ -152,6 +155,26 @@ foreach ([1, 2] as $i) {
 }
 
 check('CachedTool: errors are not cached (inner ran each time)', [$errorsSeen, $runs], [2, 3]);
+// A request with a foreign Host (other Uri::root()) or another language never shares an entry.
+$foreign = new CachedTool($tool, $make(5), 'https://evil.example/', 'nl-NL');
+$english = new CachedTool($tool, $make(5), 'https://www.example.org/', 'en-GB');
+$before  = $runs;
+$foreign->call(['a' => 1]);
+$english->call(['a' => 1]);
+$cached->call(['a' => 1]);
+check('CachedTool: other root and other language miss, same scope hits', $runs - $before, 2);
+
+// Resolved arguments: the key sees what resolve() returns.
+$seen     = [];
+$resolver = new CachedTool($tool, $make(5), 'https://www.example.org/', 'nl-NL', static function (string $name, array $args) use (&$seen): array {
+	$seen[] = $name;
+
+	return $args + ['from' => '2026-12-02'];
+});
+$resolver->call(['b' => 1]);
+check('CachedTool: resolve gets the tool name', $seen, ['demo']);
+check('CachedTool: key uses the resolved arguments', isset($store[ResponseCache::key('demo', ['b' => 1, 'from' => '2026-12-02'], 'https://www.example.org/', 'nl-NL')]), true);
+
 check('decode rejects garbage', CachedTool::decode('nope'), null);
 check('empty structured round-trips to [] (McpServer sends {})', json_encode(CachedTool::decode(CachedTool::encode(new ToolResult('t', [])))->structured), '[]');
 

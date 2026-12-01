@@ -266,7 +266,8 @@ final class ContentRepository implements ContentSource
 
 	/**
 	 * The tag groups of a collection with their published, guest-accessible child tags, in taxonomy order.
-	 * A group parent that is unpublished or not guest-accessible is left out with its children.
+	 * A group parent that is unpublished, not guest-accessible or in another language than the site
+	 * (or '*') is left out with its children; so is such a child.
 	 *
 	 * @param   Collection  $c  The collection.
 	 *
@@ -290,6 +291,7 @@ final class ContentRepository implements ContentSource
 		$query->where('(' . $db->quoteName('t.id') . ' IN (' . $ids . ') OR ' . $db->quoteName('t.parent_id') . ' IN (' . $ids . '))')
 			->where($db->quoteName('t.published') . ' = 1')
 			->whereIn($db->quoteName('t.access'), $this->levels)
+			->whereIn($db->quoteName('t.language'), [$this->siteLanguage, '*'], ParameterType::STRING)
 			->order($db->quoteName(['t.lft', 't.id']));
 
 		$groups   = [];
@@ -640,7 +642,8 @@ final class ContentRepository implements ContentSource
 				->whereIn($db->quoteName('t.alias'), $aliases, ParameterType::STRING)
 				->whereIn($db->quoteName('t.parent_id'), array_map('intval', $c->tagGroupParentIds))
 				->where($db->quoteName('t.published') . ' = 1')
-				->whereIn($db->quoteName('t.access'), $this->levels);
+				->whereIn($db->quoteName('t.access'), $this->levels)
+				->whereIn($db->quoteName('t.language'), [$this->siteLanguage, '*'], ParameterType::STRING);
 			$rows = $db->setQuery($query)->loadObjectList();
 		}
 

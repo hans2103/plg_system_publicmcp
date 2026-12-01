@@ -280,6 +280,15 @@ check('tags must be strings', $call('list_items', ['collection' => 'agenda', 'ta
 check('tags must be a list', $call('list_items', ['collection' => 'agenda', 'tags' => 'jeugd'])['text'], 'ERROR_INVALID_TAGS[20]');
 check('tags on articles', $call('list_items', ['collection' => 'nieuws', 'tags' => ['jeugd']])['text'], 'ERROR_TAGS_EVENTS_ONLY[nieuws]');
 
+// Empty strings for optional arguments count as absent (M7).
+$source->calls = [];
+check('empty from/to/cursor: no error', $call('list_items', ['collection' => 'agenda', 'from' => '', 'to' => '', 'cursor' => ''])['error'], false);
+check('empty from on events falls back to today, empty to is null, empty cursor is offset 0', $source->calls[0], ['upcoming', 'agenda', '2026-12-02', null, [], 5, 0]);
+$call('list_items', ['collection' => 'nieuws', 'from' => '', 'to' => '']);
+check('empty from/to on articles: no filter', $source->calls[1], ['latest', 'nieuws', null, null, 5, 0]);
+$call('search', ['query' => 'prins', 'collection' => '', 'cursor' => '']);
+check('search with empty collection searches all', $source->calls[2], ['search', ['agenda', 'nieuws', 'feest'], 'prins', 5, 0]);
+
 // Unknown collection.
 $r = $call('list_items', ['collection' => 'sport']);
 check('unknown collection: isError', $r['error'], true);

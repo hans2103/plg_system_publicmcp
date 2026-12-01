@@ -126,7 +126,7 @@ final class Fixture
 	 *
 	 * @return  array{id: int, lft: int, rgt: int, level: int, next: int}
 	 */
-	public function tag(string $slug, ?array &$parent = null, int $published = 1, int $access = 1, int $span = 0): array
+	public function tag(string $slug, ?array &$parent = null, int $published = 1, int $access = 1, int $span = 0, string $language = '*'): array
 	{
 		if ($parent === null) {
 			$lft               = $this->nextTagLft;
@@ -160,7 +160,7 @@ final class Fixture
 			'modified_time' => $now,
 			'images'        => '{}',
 			'urls'          => '{}',
-			'language'      => '*',
+			'language'      => $language,
 		];
 		$this->db->insertObject('#__tags', $row, 'id');
 		$this->ids['tags'][] = (int) $row->id;

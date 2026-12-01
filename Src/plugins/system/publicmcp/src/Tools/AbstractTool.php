@@ -191,7 +191,7 @@ abstract class AbstractTool implements ToolInterface
 	}
 
 	/**
-	 * The cursor argument as an offset.
+	 * The cursor argument as an offset; absent or an empty string is the first page.
 	 *
 	 * @param   mixed  $value  The argument.
 	 *
@@ -203,6 +203,10 @@ abstract class AbstractTool implements ToolInterface
 	 */
 	protected function offset(mixed $value): int
 	{
+		if ($value === '') {
+			return 0;
+		}
+
 		try {
 			return Cursor::decode($value);
 		} catch (\InvalidArgumentException) {
@@ -211,7 +215,7 @@ abstract class AbstractTool implements ToolInterface
 	}
 
 	/**
-	 * An optional date argument (YYYY-MM-DD, a real date).
+	 * An optional date argument (YYYY-MM-DD, a real date); an empty string counts as absent.
 	 *
 	 * @param   string  $name   Argument name (for the message).
 	 * @param   mixed   $value  The argument.
@@ -224,7 +228,7 @@ abstract class AbstractTool implements ToolInterface
 	 */
 	protected function date(string $name, mixed $value): ?string
 	{
-		if ($value === null) {
+		if ($value === null || $value === '') {
 			return null;
 		}
 

@@ -58,18 +58,27 @@ final class ResponseCache
 	}
 
 	/**
-	 * The cache key of a call: sha1(method . json(arguments)).
+	 * The cache key of a call: sha1(method . json(arguments) . '|' . siteRoot . '|' . language).
+	 *
+	 * The site root and the language are part of the key because the output depends on them: URLs and
+	 * absolutised links follow Uri::root(), which Joomla takes from the request Host header unless
+	 * live_site is set, so a request with a foreign Host must never fill the cache for other clients.
 	 *
 	 * @param   string                $method     The method (tool name).
-	 * @param   array<string, mixed>  $arguments  The call arguments.
+	 * @param   array<string, mixed>  $arguments  The call arguments (resolved, see CachedTool).
+	 * @param   string                $siteRoot   Uri::root() of the request.
+	 * @param   string                $language   Active language tag.
 	 *
 	 * @return  string
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public static function key(string $method, array $arguments): string
+	public static function key(string $method, array $arguments, string $siteRoot, string $language): string
 	{
-		return sha1($method . json_encode($arguments, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+		return sha1(
+			$method . json_encode($arguments, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)
+			. '|' . $siteRoot . '|' . $language
+		);
 	}
 
 	/**

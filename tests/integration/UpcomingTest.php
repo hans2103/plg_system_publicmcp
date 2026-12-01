@@ -173,6 +173,23 @@ try {
 	check('tag outside the configured groups throws', thrownBy(static fn () => $repo->upcoming($tagAgenda, $day(0), null, $alias($c1), 20, 0)), \InvalidArgumentException::class);
 	check('unpublished tag throws', thrownBy(static fn () => $repo->upcoming($tagAgenda, $day(0), null, $alias($aOff), 20, 0)), \InvalidArgumentException::class);
 	check('y lists only its published tag', array_column($repo->find([$tagAgenda], $y)?->tags ?? [], 'alias'), [Fixture::PREFIX . 'a2']);
+
+	echo "\nTag groups for list_collections: published, guest-accessible, site language or '*'\n";
+	$other = $siteLanguage === 'en-GB' ? 'nl-NL' : 'en-GB';
+	$g4    = $fx->tag('g4', span: 4);
+	$dAll  = $fx->tag('d-all', $g4);
+	$dSite = $fx->tag('d-site', $g4, language: $siteLanguage);
+	$dFor  = $fx->tag('d-foreign', $g4, language: $other);
+	$dOff  = $fx->tag('d-unpublished', $g4, 0);
+	$g5    = $fx->tag('g5-foreign', span: 1, language: $other);
+	$e1    = $fx->tag('e1', $g5);
+	$groupColl = new Collection('fixture_groups', 'G', '', 'events', [$tagged['id']], false, [], [$g4['id'], $g5['id']], $mapping);
+	$groups    = $repo->tagGroups($groupColl);
+	check('only the group in a valid language is listed', array_column($groups, 'alias'), [Fixture::PREFIX . 'g4']);
+	check('children: published, site language or *', array_column($groups[0]['tags'] ?? [], 'alias'), [Fixture::PREFIX . 'd-all', Fixture::PREFIX . 'd-site']);
+	check('foreign-language tag is not a valid filter', thrownBy(static fn () => $repo->upcoming($groupColl, $day(0), null, [Fixture::PREFIX . 'd-foreign'], 20, 0)), \InvalidArgumentException::class);
+	check('site-language tag is a valid filter', thrownBy(static fn () => $repo->upcoming($groupColl, $day(0), null, [Fixture::PREFIX . 'd-site'], 20, 0)), null);
+	check('no tag groups: empty', $repo->tagGroups($tagAgenda) !== [] && $repo->tagGroups(new Collection('n', 'N', '', 'events', [1], false, [], [], $mapping)) === [], true);
 } finally {
 	$fx->cleanup();
 }

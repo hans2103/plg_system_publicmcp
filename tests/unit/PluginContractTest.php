@@ -66,4 +66,11 @@ $plugin = (string) file_get_contents(PLUGIN_DIR . '/src/Extension/PublicMcp.php'
 check('plugin loads the bundled vendor autoloader (Joomla does not)', str_contains($plugin, "require_once \\dirname(__DIR__, 2) . '/vendor/autoload.php';"), true);
 check('plugin registers a log file for its category', str_contains($plugin, "Log::addLogger(['text_file' => 'plg_system_publicmcp.php']"), true);
 
+// Cache key arguments (M1): list_items without from is keyed on the local today it will use.
+check('list_items without from gets today', PublicMcp::cacheArguments('list_items', ['collection' => 'agenda'], '2026-12-02'), ['collection' => 'agenda', 'from' => '2026-12-02']);
+check('list_items with empty from gets today', PublicMcp::cacheArguments('list_items', ['collection' => 'agenda', 'from' => ''], '2026-12-02')['from'], '2026-12-02');
+check('list_items with from keeps it', PublicMcp::cacheArguments('list_items', ['collection' => 'agenda', 'from' => '2027-01-01'], '2026-12-02')['from'], '2027-01-01');
+check('other tools unchanged', PublicMcp::cacheArguments('search', ['query' => 'x'], '2026-12-02'), ['query' => 'x']);
+check('after midnight the key differs', PublicMcp::cacheArguments('list_items', ['collection' => 'agenda'], '2026-12-02') !== PublicMcp::cacheArguments('list_items', ['collection' => 'agenda'], '2026-12-03'), true);
+
 finish('PluginContractTest');

@@ -16,6 +16,7 @@ namespace HKweb\Plugin\System\PublicMcp\Extension;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use HKweb\Plugin\System\PublicMcp\Cache\LogThrottle;
 use HKweb\Plugin\System\PublicMcp\Cache\ResponseCache;
 use HKweb\Plugin\System\PublicMcp\Config\Collection;
 use HKweb\Plugin\System\PublicMcp\Config\CollectionConfig;
@@ -69,6 +70,12 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 
 	/** Cache group that holds the rate limit counters. */
 	private const RATE_GROUP = 'plg_system_publicmcp_rate';
+
+	/** Cache group that holds the log throttle markers. */
+	private const LOG_GROUP = 'plg_system_publicmcp_log';
+
+	/** A distinct log message is written at most once per this many minutes. */
+	private const LOG_THROTTLE_MINUTES = 15;
 
 	/**
 	 * Returns the events this plugin listens to.
@@ -241,12 +248,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 		} catch (\Throwable $e) {
 			$this->collections = [];
 
-			try {
-				self::registerLogger();
-				Log::add('Invalid collections configuration: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
-			} catch (\Throwable) {
-				// Logging must never break a request.
-			}
+			self::log('Invalid collections configuration', $e);
 		}
 
 		return $this->collections;
@@ -301,12 +303,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			},
 			$allowed !== [],
 			static function (\Throwable $e): void {
-				try {
-					self::registerLogger();
-					Log::add('Article text failed: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
-				} catch (\Throwable) {
-					// Logging must never break a request.
-				}
+				self::log('Article text failed', $e);
 			}
 		);
 	}
@@ -440,12 +437,35 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			}
 		);
 
-		$cache = $this->responseCache();
+		$cache   = $this->responseCache();
+		$root    = Uri::root();
+		$resolve = static fn (string $name, array $arguments): array => self::cacheArguments($name, $arguments, $context->today());
 
 		return array_map(
-			static fn (ToolInterface $tool): ToolInterface => new CachedTool($tool, $cache),
+			static fn (ToolInterface $tool): ToolInterface => new CachedTool($tool, $cache, $root, $language, $resolve),
 			[new ListCollectionsTool($context), new SearchTool($context), new ListItemsTool($context), new GetItemTool($context)]
 		);
+	}
+
+	/**
+	 * The arguments a cached call is keyed on: list_items without `from` gets the local today it will
+	 * use for events, so a result from before midnight is not served after it.
+	 *
+	 * @param   string                $name       Tool name.
+	 * @param   array<string, mixed>  $arguments  The call arguments.
+	 * @param   string                $today      Local today, YYYY-MM-DD.
+	 *
+	 * @return  array<string, mixed>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function cacheArguments(string $name, array $arguments, string $today): array
+	{
+		if ($name === 'list_items' && \in_array($arguments['from'] ?? null, [null, ''], true)) {
+			$arguments['from'] = $today;
+		}
+
+		return $arguments;
 	}
 
 	/**
@@ -499,7 +519,32 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
-	 * Logs a failure with its origin (server-side only; clients never see it). Never throws.
+	 * Throttle for log lines: each distinct message at most once per LOG_THROTTLE_MINUTES, with
+	 * markers in Joomla cache group plg_system_publicmcp_log (caching forced on).
+	 *
+	 * @return  LogThrottle
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function logThrottle(): LogThrottle
+	{
+		$cache = Factory::getContainer()->get(CacheControllerFactoryInterface::class)->createCacheController('output', [
+			'defaultgroup' => self::LOG_GROUP,
+			'caching'      => true,
+			'lifetime'     => self::LOG_THROTTLE_MINUTES,
+		]);
+
+		return new LogThrottle(
+			static fn (string $key): bool => $cache->get($key) !== false,
+			static function (string $key) use ($cache): void {
+				$cache->store('1', $key);
+			}
+		);
+	}
+
+	/**
+	 * Logs a failure with its origin (server-side only; clients never see it), throttled per distinct
+	 * message. Never throws.
 	 *
 	 * @param   string      $what  What failed.
 	 * @param   \Throwable  $e     The failure.
@@ -510,20 +555,27 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 */
 	private static function log(string $what, \Throwable $e): void
 	{
+		$message = $what . ': ' . \get_class($e) . ': ' . $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')';
+
+		try {
+			if (!self::logThrottle()->allow($message)) {
+				return;
+			}
+		} catch (\Throwable) {
+			// A broken throttle never stops the message.
+		}
+
 		try {
 			self::registerLogger();
-			Log::add(
-				$what . ': ' . \get_class($e) . ': ' . $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')',
-				Log::WARNING,
-				'plg_system_publicmcp'
-			);
+			Log::add($message, Log::WARNING, 'plg_system_publicmcp');
 		} catch (\Throwable) {
 			// Logging must never break a request.
 		}
 	}
 
 	/**
-	 * Returns the origin (scheme://host[:port]) of the configured site root, not of the request Host header.
+	 * Returns the origin (scheme://host[:port]) of Uri::root(). That is the configured live_site when set,
+	 * otherwise Joomla derives it from the request Host header.
 	 *
 	 * @return  string
 	 *

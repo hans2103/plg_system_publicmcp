@@ -21,9 +21,9 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface;
 use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 
 /**
- * Caches the result of a tool (not the HTTP response) under sha1(name . json(arguments)). The
- * result is the same in both protocol eras, so the era is not part of the key. Errors (a
- * ToolException) are never cached.
+ * Caches the result of a tool (not the HTTP response) under ResponseCache::key(): name, resolved
+ * arguments, site root and language. The result is the same in both protocol eras, so the era is not
+ * part of the key. Errors (a ToolException) are never cached.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -31,14 +31,27 @@ final class CachedTool implements ToolInterface
 {
 	private const FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
+	/** @var  callable(string, array<string, mixed>): array<string, mixed>|null */
+	private $resolve;
+
 	/**
-	 * @param   ToolInterface  $inner  The tool.
-	 * @param   ResponseCache  $cache  The cache.
+	 * @param   ToolInterface  $inner     The tool.
+	 * @param   ResponseCache  $cache     The cache.
+	 * @param   string         $siteRoot  Uri::root() of the request (part of the key).
+	 * @param   string         $language  Active language tag (part of the key).
+	 * @param   callable|null  $resolve   fn(string $name, array $arguments): array, the arguments as the key
+	 *                                    should see them (e.g. a defaulted date filled in); null keeps them.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function __construct(private readonly ToolInterface $inner, private readonly ResponseCache $cache)
-	{
+	public function __construct(
+		private readonly ToolInterface $inner,
+		private readonly ResponseCache $cache,
+		private readonly string $siteRoot,
+		private readonly string $language,
+		?callable $resolve = null
+	) {
+		$this->resolve = $resolve;
 	}
 
 	/**
@@ -79,11 +92,25 @@ final class CachedTool implements ToolInterface
 	public function call(array $arguments): ToolResult
 	{
 		$json = $this->cache->remember(
-			ResponseCache::key($this->inner->name(), $arguments),
+			ResponseCache::key($this->inner->name(), $this->keyArguments($arguments), $this->siteRoot, $this->language),
 			fn (): string => self::encode($this->inner->call($arguments))
 		);
 
 		return self::decode($json) ?? $this->inner->call($arguments);
+	}
+
+	/**
+	 * The arguments the key is built from.
+	 *
+	 * @param   array<string, mixed>  $arguments  The call arguments.
+	 *
+	 * @return  array<string, mixed>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function keyArguments(array $arguments): array
+	{
+		return $this->resolve === null ? $arguments : (array) ($this->resolve)($this->inner->name(), $arguments);
 	}
 
 	/**

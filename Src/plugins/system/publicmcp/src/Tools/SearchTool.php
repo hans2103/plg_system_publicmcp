@@ -89,7 +89,7 @@ final class SearchTool extends AbstractTool
 			throw new ToolException($this->ctx->t('ERROR_INVALID_QUERY', (string) ContentRepository::MAX_QUERY_LENGTH));
 		}
 
-		$collections = isset($arguments['collection'])
+		$collections = ($arguments['collection'] ?? '') !== ''
 			? [$this->collection($arguments['collection'])]
 			: array_values($this->ctx->collections);
 		$limit       = $this->limit($arguments['limit'] ?? null);
