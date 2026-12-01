@@ -142,14 +142,15 @@ check('legacy element answered', $batch[0]['id'], 1);
 check('modern element is -32600', [$batch[1]['id'], $batch[1]['error']['code']], [2, -32600]);
 
 echo "eraOf / modernVersionOf / handleMessage\n";
-check('eraOf modern', $server->eraOf(['method' => 'tools/list', 'params' => ['_meta' => $meta()]]), 'modern');
-check('eraOf legacy without params', $server->eraOf(['method' => 'initialize']), 'legacy');
-check('eraOf legacy with other _meta', $server->eraOf(['method' => 'x', 'params' => ['_meta' => ['progressToken' => 1]]]), 'legacy');
-check('modernVersionOf', $server->modernVersionOf(['method' => 'x', 'params' => ['_meta' => $meta('1900-01-01')]]), '1900-01-01');
-check('modernVersionOf legacy is null', $server->modernVersionOf(['method' => 'x']), null);
-$r = $server->handleMessage(['jsonrpc' => '2.0', 'id' => 11, 'method' => 'tools/list', 'params' => ['_meta' => $meta()]]);
+$obj = static fn (array $a): \stdClass => json_decode(json_encode($a));
+check('eraOf modern', $server->eraOf($obj(['method' => 'tools/list', 'params' => ['_meta' => $meta()]])), 'modern');
+check('eraOf legacy without params', $server->eraOf($obj(['method' => 'initialize'])), 'legacy');
+check('eraOf legacy with other _meta', $server->eraOf($obj(['method' => 'x', 'params' => ['_meta' => ['progressToken' => 1]]])), 'legacy');
+check('modernVersionOf', $server->modernVersionOf($obj(['method' => 'x', 'params' => ['_meta' => $meta('1900-01-01')]])), '1900-01-01');
+check('modernVersionOf legacy is null', $server->modernVersionOf($obj(['method' => 'x'])), null);
+$r = $server->handleMessage($obj(['jsonrpc' => '2.0', 'id' => 11, 'method' => 'tools/list', 'params' => ['_meta' => $meta()]]));
 check('handleMessage returns array', $r['result']['resultType'], 'complete');
-check('handleMessage notification is null', $server->handleMessage(['jsonrpc' => '2.0', 'method' => 'notifications/initialized']), null);
+check('handleMessage notification is null', $server->handleMessage($obj(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'])), null);
 
 echo "review fix (a): invalid id\n";
 
@@ -171,5 +172,10 @@ try {
 } catch (\InvalidArgumentException) {
 	check('duplicate tool name throws', 'InvalidArgumentException', 'InvalidArgumentException');
 }
+
+$r = $server->handleMessage(json_decode('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{}}}'));
+check('empty arguments object works (no -32602)', isset($r['error']), false);
+$r = $server->handleMessage(json_decode('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":true},"name":"echo"}}'));
+check('non-string version: requested is null', $r['error']['data']['requested'], null);
 
 finish('McpServerModernTest');

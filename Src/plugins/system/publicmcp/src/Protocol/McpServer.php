@@ -107,29 +107,28 @@ final class McpServer
 	/**
 	 * Handles one decoded message (the transport has already validated headers where needed).
 	 *
-	 * @param   array<string, mixed>|\stdClass  $message  The decoded message.
+	 * @param   \stdClass  $message  The decoded message (as JsonRpc::parse yields it).
 	 *
 	 * @return  array<string, mixed>|null  The response, or null for a notification.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function handleMessage(array|\stdClass $message): ?array
+	public function handleMessage(\stdClass $message): ?array
 	{
-		return $this->dispatch($this->toObject($message));
+		return $this->dispatch($message);
 	}
 
 	/**
 	 * Tells which protocol era a message belongs to: modern when params._meta carries a protocol version.
 	 *
-	 * @param   array<string, mixed>|\stdClass  $message  The decoded message.
+	 * @param   \stdClass  $message  The decoded message (as JsonRpc::parse yields it).
 	 *
 	 * @return  string  'modern' or 'legacy'.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function eraOf(array|\stdClass $message): string
+	public function eraOf(\stdClass $message): string
 	{
-		$message = $this->toObject($message);
 		$params  = $message->params ?? null;
 		$meta    = $params instanceof \stdClass ? ($params->_meta ?? null) : null;
 
@@ -139,15 +138,14 @@ final class McpServer
 	/**
 	 * Returns the protocol version a modern message asks for.
 	 *
-	 * @param   array<string, mixed>|\stdClass  $message  The decoded message.
+	 * @param   \stdClass  $message  The decoded message (as JsonRpc::parse yields it).
 	 *
 	 * @return  string|null  The version, or null for a legacy message or a non-string version.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public function modernVersionOf(array|\stdClass $message): ?string
+	public function modernVersionOf(\stdClass $message): ?string
 	{
-		$message = $this->toObject($message);
 
 		if ($this->eraOf($message) !== 'modern') {
 			return null;
@@ -156,20 +154,6 @@ final class McpServer
 		$version = $message->params->_meta->{self::VERSION_KEY};
 
 		return \is_string($version) ? $version : null;
-	}
-
-	/**
-	 * Converts a decoded message to the object form used internally.
-	 *
-	 * @param   array<string, mixed>|\stdClass  $message  The message.
-	 *
-	 * @return  \stdClass
-	 *
-	 * @since   __DEPLOY_VERSION__
-	 */
-	private function toObject(array|\stdClass $message): \stdClass
-	{
-		return $message instanceof \stdClass ? $message : (json_decode(json_encode($message)) ?: new \stdClass);
 	}
 
 	/**
@@ -270,7 +254,7 @@ final class McpServer
 				$id,
 				McpError::UNSUPPORTED_VERSION,
 				'Unsupported protocol version',
-				['supported' => self::MODERN_VERSIONS, 'requested' => \is_scalar($version) ? (string) $version : null]
+				['supported' => self::MODERN_VERSIONS, 'requested' => \is_string($version) ? $version : null]
 			);
 		}
 
