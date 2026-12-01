@@ -13,8 +13,6 @@ declare(strict_types=1);
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Language\Text;
-use Joomla\Database\DatabaseInterface;
-use Joomla\Database\ParameterType;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -75,39 +73,5 @@ class Pkg_PublicmcpInstallerScript
 		}
 
 		return true;
-	}
-
-	/**
-	 * Enables the plugin after a first installation; an update keeps the site's choice.
-	 *
-	 * @param   string            $type    install, update or discover_install
-	 * @param   InstallerAdapter  $parent  The class calling this method
-	 *
-	 * @return  void
-	 *
-	 * @since   __DEPLOY_VERSION__
-	 */
-	public function postflight(string $type, InstallerAdapter $parent): void
-	{
-		if ($type !== 'install' && $type !== 'discover_install')
-		{
-			return;
-		}
-
-		$db      = Factory::getContainer()->get(DatabaseInterface::class);
-		$extType = 'plugin';
-		$folder  = 'system';
-		$element = 'publicmcp';
-		$query   = $db->getQuery(true)
-			->update($db->quoteName('#__extensions'))
-			->set($db->quoteName('enabled') . ' = 1')
-			->where($db->quoteName('type') . ' = :type')
-			->where($db->quoteName('folder') . ' = :folder')
-			->where($db->quoteName('element') . ' = :element')
-			->bind(':type', $extType, ParameterType::STRING)
-			->bind(':folder', $folder, ParameterType::STRING)
-			->bind(':element', $element, ParameterType::STRING);
-
-		$db->setQuery($query)->execute();
 	}
 }

@@ -24,4 +24,8 @@ check('package has no download key (public)', isset($package->dlid), false);
 check('package has no update server yet', isset($package->updateservers), false);
 check('subscribes onAfterInitialise', array_key_exists('onAfterInitialise', PublicMcp::getSubscribedEvents()), true);
 
+$script = (string) file_get_contents(__DIR__ . '/../../package_script.php');
+check('install script has no postflight (plugin is not auto-enabled)', str_contains($script, 'postflight'), false);
+check('install script does not touch #__extensions', str_contains($script, '#__extensions'), false);
+
 finish('PluginContractTest');
