@@ -16,8 +16,10 @@ namespace HKweb\Plugin\System\PublicMcp\Extension;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use HKweb\Plugin\System\PublicMcp\Cache\ResponseCache;
 use HKweb\Plugin\System\PublicMcp\Config\Collection;
 use HKweb\Plugin\System\PublicMcp\Config\CollectionConfig;
+use HKweb\Plugin\System\PublicMcp\Content\ContentRepository;
 use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
 use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
 use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
@@ -25,15 +27,28 @@ use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
 use HKweb\Plugin\System\PublicMcp\Http\Transport;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
+use HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface;
+use HKweb\Plugin\System\PublicMcp\Tools\CachedTool;
+use HKweb\Plugin\System\PublicMcp\Tools\GetItemTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ItemPresenter;
+use HKweb\Plugin\System\PublicMcp\Tools\ListCollectionsTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ListItemsTool;
+use HKweb\Plugin\System\PublicMcp\Tools\SearchTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ToolContext;
+use Joomla\CMS\Access\Access;
 use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
+use Joomla\CMS\Event\Model\AfterSaveEvent;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
+use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Component\Content\Site\Helper\RouteHelper;
+use Joomla\Database\DatabaseInterface;
 use Joomla\Event\Dispatcher;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
@@ -66,7 +81,12 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	{
 		return [
 			'onAfterInitialise'      => 'onAfterInitialise',
-			'onExtensionBeforeSave' => 'onExtensionBeforeSave',
+			'onExtensionBeforeSave'  => 'onExtensionBeforeSave',
+			'onExtensionAfterSave'   => 'onExtensionAfterSave',
+			'onContentAfterSave'     => 'onContentChanged',
+			'onContentChangeState'   => 'onContentChanged',
+			'onContentAfterDelete'   => 'onContentChanged',
+			'onCategoryChangeState'  => 'onContentChanged',
 		];
 	}
 
@@ -150,6 +170,58 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
+	 * Empties the tool-result cache after this plugin's settings are saved.
+	 *
+	 * @param   AfterSaveEvent  $event  The event.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function onExtensionAfterSave(AfterSaveEvent $event): void
+	{
+		$item = $event->getItem();
+
+		if (
+			$event->getContext() === 'com_plugins.plugin'
+			&& ($item->element ?? '') === 'publicmcp'
+			&& ($item->folder ?? '') === 'system'
+		) {
+			$this->clearCache();
+		}
+	}
+
+	/**
+	 * Empties the tool-result cache after content was saved, (un)published, trashed or deleted.
+	 *
+	 * @param   Event  $event  The event (not inspected: any content change may alter what a guest sees).
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function onContentChanged(Event $event): void
+	{
+		$this->clearCache();
+	}
+
+	/**
+	 * Empties the tool-result cache; never throws.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function clearCache(): void
+	{
+		try {
+			$this->responseCache()->clear();
+		} catch (\Throwable $e) {
+			self::log('Clearing the cache failed', $e);
+		}
+	}
+
+	/**
 	 * Returns the configured collections, keyed by name; an invalid configuration yields none (never throws).
 	 *
 	 * The reason is logged (category plg_system_publicmcp); saving an invalid configuration is blocked in the admin.
@@ -170,6 +242,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			$this->collections = [];
 
 			try {
+				self::registerLogger();
 				Log::add('Invalid collections configuration: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
 			} catch (\Throwable) {
 				// Logging must never break a request.
@@ -191,6 +264,9 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 */
 	public function textRenderer(): TextRenderer
 	{
+		// The bundled league/html-to-markdown; Joomla's autoloader only knows the plugin namespace.
+		require_once \dirname(__DIR__, 2) . '/vendor/autoload.php';
+
 		$allowed = self::parsePluginNames((string) $this->params->get('allowed_content_plugins', ''));
 		$self    = $this;
 
@@ -226,6 +302,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			$allowed !== [],
 			static function (\Throwable $e): void {
 				try {
+					self::registerLogger();
 					Log::add('Article text failed: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
 				} catch (\Throwable) {
 					// Logging must never break a request.
@@ -283,11 +360,14 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 */
 	private function serve(): HttpResponse
 	{
-		// Until the tools arrive (task 8) the list is empty.
-		$server = new McpServer(
+		$this->loadLanguage();
+
+		$collections = $this->collections();
+		$server      = new McpServer(
 			trim((string) $this->params->get('server_name', '')) ?: 'Public MCP',
 			$this->pluginVersion(),
-			trim((string) $this->params->get('server_description', ''))
+			ListCollectionsTool::instructions((string) $this->params->get('server_description', ''), $collections),
+			...$this->tools($collections)
 		);
 
 		$allowed = preg_split('/\R/', (string) $this->params->get('allowed_origins', '')) ?: [];
@@ -300,6 +380,146 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			$this->requestHeaders(),
 			(string) file_get_contents('php://input', false, null, 0, Transport::MAX_BODY + 1)
 		);
+	}
+
+	/**
+	 * Builds the four tools, each behind the result cache.
+	 *
+	 * Guest view levels come from Joomla's guest user group, the language is the active site language
+	 * and the timezone the site's `offset` setting. The repository is only built when a tool needs it.
+	 *
+	 * @param   array<string, Collection>  $collections  The collections.
+	 *
+	 * @return  list<ToolInterface>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function tools(array $collections): array
+	{
+		$app      = $this->getApplication();
+		$language = $app->getLanguage()->getTag();
+		$now      = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
+		try {
+			$tz = new \DateTimeZone((string) $app->get('offset', 'UTC') ?: 'UTC');
+		} catch (\Throwable) {
+			$tz = new \DateTimeZone('UTC');
+		}
+
+		$presenter = new ItemPresenter(
+			$this->textRenderer(),
+			static fn (ItemRow $row): string => Route::link(
+				'site',
+				RouteHelper::getArticleRoute($row->id . ':' . $row->alias, $row->catid, $row->language),
+				false,
+				Route::TLS_IGNORE,
+				true
+			),
+			Uri::root(),
+			$collections,
+			$tz,
+			str_replace('-', '_', $language)
+		);
+
+		$context = new ToolContext(
+			static fn (): ContentRepository => new ContentRepository(
+				Factory::getContainer()->get(DatabaseInterface::class),
+				Access::getAuthorisedViewLevels(0),
+				$language,
+				$tz,
+				$now
+			),
+			$collections,
+			$presenter,
+			(int) $this->params->get('max_results', 20),
+			$tz,
+			$now,
+			static fn (string $key, string ...$args): string => Text::sprintf('PLG_SYSTEM_PUBLICMCP_' . $key, ...$args),
+			static function (\Throwable $e): void {
+				self::log('Tool failed', $e);
+			}
+		);
+
+		$cache = $this->responseCache();
+
+		return array_map(
+			static fn (ToolInterface $tool): ToolInterface => new CachedTool($tool, $cache),
+			[new ListCollectionsTool($context), new SearchTool($context), new ListItemsTool($context), new GetItemTool($context)]
+		);
+	}
+
+	/**
+	 * The tool-result cache on Joomla's cache (group plg_system_publicmcp, lifetime cache_minutes);
+	 * it works also when global caching is off, and cache_minutes 0 turns it off.
+	 *
+	 * @return  ResponseCache
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function responseCache(): ResponseCache
+	{
+		$minutes = max(0, (int) $this->params->get('cache_minutes', 5));
+		$cache   = Factory::getContainer()->get(CacheControllerFactoryInterface::class)->createCacheController('output', [
+			'defaultgroup' => ResponseCache::GROUP,
+			'caching'      => true,
+			'lifetime'     => max(1, $minutes),
+		]);
+
+		return new ResponseCache(
+			static fn (string $key): mixed => $cache->get($key),
+			static function (string $key, string $value) use ($cache): void {
+				$cache->store($value, $key);
+			},
+			static function () use ($cache): void {
+				$cache->clean(ResponseCache::GROUP);
+			},
+			$minutes,
+			static function (\Throwable $e): void {
+				self::log('Tool cache failed', $e);
+			}
+		);
+	}
+
+	/**
+	 * Registers a text-file logger for this plugin's category once per request
+	 * (administrator/logs/plg_system_publicmcp.php); without one Joomla drops the entries.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function registerLogger(): void
+	{
+		static $registered = false;
+
+		if (!$registered) {
+			$registered = true;
+			Log::addLogger(['text_file' => 'plg_system_publicmcp.php'], Log::ALL, ['plg_system_publicmcp']);
+		}
+	}
+
+	/**
+	 * Logs a failure with its origin (server-side only; clients never see it). Never throws.
+	 *
+	 * @param   string      $what  What failed.
+	 * @param   \Throwable  $e     The failure.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function log(string $what, \Throwable $e): void
+	{
+		try {
+			self::registerLogger();
+			Log::add(
+				$what . ': ' . \get_class($e) . ': ' . $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')',
+				Log::WARNING,
+				'plg_system_publicmcp'
+			);
+		} catch (\Throwable) {
+			// Logging must never break a request.
+		}
 	}
 
 	/**

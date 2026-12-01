@@ -39,4 +39,31 @@ $script = (string) file_get_contents(__DIR__ . '/../../package_script.php');
 check('install script has no postflight (plugin is not auto-enabled)', str_contains($script, 'postflight'), false);
 check('install script does not touch #__extensions', str_contains($script, '#__extensions'), false);
 
+foreach (['onContentAfterSave', 'onContentChangeState', 'onContentAfterDelete', 'onCategoryChangeState', 'onExtensionAfterSave'] as $event) {
+	check("clears the cache on $event", array_key_exists($event, PublicMcp::getSubscribedEvents()), true);
+}
+
+// Every message key a tool uses exists in both languages.
+$keys = [];
+
+foreach (glob(PLUGIN_DIR . '/src/Tools/*.php') ?: [] as $file) {
+	preg_match_all("/->t\\(\\s*'([A-Z_]+)'/", (string) file_get_contents($file), $m);
+	$keys = array_merge($keys, $m[1]);
+}
+
+$keys = array_values(array_unique($keys));
+check('tools use message keys', count($keys) >= 10, true);
+
+foreach (['nl-NL', 'en-GB'] as $lang) {
+	$ini     = (string) file_get_contents(PLUGIN_DIR . "/language/$lang/plg_system_publicmcp.ini");
+	$missing = array_values(array_filter($keys, static fn (string $k): bool => !str_contains($ini, "PLG_SYSTEM_PUBLICMCP_$k=")));
+	check("$lang has every tool message", $missing, []);
+}
+
+check('nl-NL not-found message', str_contains((string) file_get_contents(PLUGIN_DIR . '/language/nl-NL/plg_system_publicmcp.ini'), 'PLG_SYSTEM_PUBLICMCP_ERROR_NOT_FOUND="Niet gevonden."'), true);
+
+$plugin = (string) file_get_contents(PLUGIN_DIR . '/src/Extension/PublicMcp.php');
+check('plugin loads the bundled vendor autoloader (Joomla does not)', str_contains($plugin, "require_once \\dirname(__DIR__, 2) . '/vendor/autoload.php';"), true);
+check('plugin registers a log file for its category', str_contains($plugin, "Log::addLogger(['text_file' => 'plg_system_publicmcp.php']"), true);
+
 finish('PluginContractTest');

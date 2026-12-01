@@ -36,7 +36,7 @@ use Joomla\Database\ParameterType;
  *
  * @since  __DEPLOY_VERSION__
  */
-final class ContentRepository
+final class ContentRepository implements ContentSource
 {
 	/**
 	 * Longest search term, in characters.
@@ -262,6 +262,79 @@ final class ContentRepository
 		$items = $this->page($query, $collections, 1, 0)->items;
 
 		return $items[0] ?? null;
+	}
+
+	/**
+	 * The tag groups of a collection with their published, guest-accessible child tags, in taxonomy order.
+	 * A group parent that is unpublished or not guest-accessible is left out with its children.
+	 *
+	 * @param   Collection  $c  The collection.
+	 *
+	 * @return  list<array{alias: string, title: string, tags: list<array{alias: string, title: string}>}>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function tagGroups(Collection $c): array
+	{
+		$parents = array_values(array_unique(array_map('intval', $c->tagGroupParentIds)));
+
+		if ($parents === []) {
+			return [];
+		}
+
+		$db    = $this->db;
+		$query = $db->getQuery(true)
+			->select($db->quoteName(['t.id', 't.alias', 't.title', 't.parent_id']))
+			->from($db->quoteName('#__tags', 't'));
+		$ids   = implode(',', $query->bindArray($parents));
+		$query->where('(' . $db->quoteName('t.id') . ' IN (' . $ids . ') OR ' . $db->quoteName('t.parent_id') . ' IN (' . $ids . '))')
+			->where($db->quoteName('t.published') . ' = 1')
+			->whereIn($db->quoteName('t.access'), $this->levels)
+			->order($db->quoteName(['t.lft', 't.id']));
+
+		$groups   = [];
+		$children = [];
+
+		foreach ($db->setQuery($query)->loadObjectList() as $r) {
+			if (\in_array((int) $r->id, $parents, true)) {
+				$groups[(int) $r->id] = ['alias' => (string) $r->alias, 'title' => (string) $r->title, 'tags' => []];
+			} else {
+				$children[(int) $r->parent_id][] = ['alias' => (string) $r->alias, 'title' => (string) $r->title];
+			}
+		}
+
+		foreach ($groups as $id => $group) {
+			$groups[$id]['tags'] = $children[$id] ?? [];
+		}
+
+		return array_values($groups);
+	}
+
+	/**
+	 * Labels of published, guest-accessible com_content.article fields (same rules as the field values).
+	 *
+	 * @param   list<string>  $names  Field names.
+	 *
+	 * @return  array<string, string>  name => label
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function fieldLabels(array $names): array
+	{
+		$names = array_values(array_unique(array_filter($names, static fn ($n): bool => \is_string($n) && $n !== '')));
+
+		if ($names === []) {
+			return [];
+		}
+
+		$query  = $this->fieldQuery($names)->select($this->db->quoteName(['f.name', 'f.label']));
+		$labels = [];
+
+		foreach ($this->db->setQuery($query)->loadObjectList() as $r) {
+			$labels[(string) $r->name] = (string) $r->label;
+		}
+
+		return $labels;
 	}
 
 	/**
