@@ -59,11 +59,26 @@ Example for an agenda: name `agenda`, type events, category Agenda, start date s
 Work through this list in order. The plugin is installed disabled on purpose.
 
 1. **Set `live_site`** (Global Configuration → Server → Website URL). Without it Joomla derives URLs from the request Host header, so item links and the server card would follow a foreign Host. The card is sent with `Vary: Host` and the cache key includes the site root, but `live_site` is the real fix.
-2. **Route `/.well-known/mcp/` to Joomla, before enabling the plugin.** The server card is answered by the plugin. If the webserver serves `/.well-known/` as static files (CloudPanel does by default), the card URL returns 404. Add to the nginx vhost, before the static `/.well-known/` rule:
+2. **Route `/.well-known/mcp/` to Joomla, before enabling the plugin.** The server card is answered by the plugin. If the webserver serves `/.well-known/` as static files (CloudPanel does by default), the card URL returns 404 from nginx. Put this location **inside** the existing `location ^~ /.well-known/ { … }` block of the vhost, as its first nested location:
 
    ```nginx
-   location ^~ /.well-known/mcp/ { try_files $uri /index.php?$args; }
+   location ^~ /.well-known/ {
+     auth_basic off;
+     allow all;
+     ## MCP server card (plg_system_publicmcp) comes from Joomla, not from disk.
+     location ^~ /.well-known/mcp/ {
+       try_files $uri /index.php?$args;
+     }
+     # … the block's other nested locations stay as they are
+   }
    ```
+
+   - The nested `^~` wins over a nested regex such as `location ~ \.(json|md)$`, which would otherwise catch `server-card.json` and return a static 404.
+   - `try_files` falls back to `/index.php`; Joomla still sees the original path in `REQUEST_URI`, so the plugin recognises the card URL.
+   - **CloudPanel keeps its own copy of each vhost** (database `site.vhost_template`). Change the vhost in the dashboard (Sites → the site → Vhost), or update both the file in `/etc/nginx/sites-enabled/` and that database copy. If you change only the file, the next save in the dashboard undoes it.
+   - Then run `nginx -t` and reload nginx.
+
+   Before the plugin is installed, the card URL gives Joomla's own 404 page instead of nginx's. That shows the rule works.
 
    plg_system_agentready (setting `link_mcp_server_card`, on by default) advertises the card in a `Link: rel="describedby"` header as soon as this plugin is enabled, so the rule must be in place first. Check after enabling: `curl -sI https://<site>/.well-known/mcp/server-card.json` returns `200`.
 3. **Real client IP.** Behind Cloudflare or another proxy, `REMOTE_ADDR` is the proxy's address, so all visitors behind one edge would share one rate-limit bucket. Preferred: let nginx restore the real IP with `real_ip_header CF-Connecting-IP;` and `set_real_ip_from` for each [Cloudflare range](https://www.cloudflare.com/ips/), and leave "Client IP header" empty. Only set "Client IP header" to `CF-Connecting-IP` when the origin accepts traffic from Cloudflare alone (firewall); otherwise anyone who reaches the server directly can fake the header and bypass the limit.
