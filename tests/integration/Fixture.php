@@ -183,7 +183,7 @@ final class Fixture
 	/**
 	 * Inserts a com_content.article custom field; returns its name (prefixed).
 	 */
-	public function field(string $slug, int $state = 1, int $access = 1, int $groupId = 0): string
+	public function field(string $slug, int $state = 1, int $access = 1, int $groupId = 0, string $type = 'text', string $fieldparams = '{}'): string
 	{
 		$now = gmdate('Y-m-d H:i:s');
 		$row = (object) [
@@ -192,11 +192,11 @@ final class Fixture
 			'title'         => 'PublicMCP fixture ' . $slug,
 			'name'          => self::PREFIX . $slug,
 			'label'         => 'PublicMCP fixture ' . $slug,
-			'type'          => 'text',
+			'type'          => $type,
 			'description'   => '',
 			'state'         => $state,
 			'params'        => '{}',
-			'fieldparams'   => '{}',
+			'fieldparams'   => $fieldparams,
 			'language'      => '*',
 			'created_time'  => $now,
 			'modified_time' => $now,

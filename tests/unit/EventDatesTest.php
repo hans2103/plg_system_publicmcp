@@ -87,4 +87,22 @@ check('location none -> null', $loc(['a' => ' '], ['a', 'x']), null);
 check('location no fields -> null', $loc([], []), null);
 check('location list value', $loc(['a' => ['Zaal', 'Bosch']], ['a']), 'Zaal, Bosch');
 
+// Calendar fields store UTC (C2): Joomla's USER_UTC filter turns 14 Feb in Amsterdam into 2026-02-13 23:00:00.
+$cal    = ['type' => 'calendar', 'params' => []];
+$text   = ['type' => 'text', 'params' => []];
+$calRow = static fn (array $fields, array $meta, string $created = '2026-02-12 19:00:00'): ItemRow => new ItemRow(
+	1, 'Titel', 'titel', 2, '*', '', '', $created, null, $created, '', $fields, [], [], $meta
+);
+$r = $run($calRow(['edate' => '2026-02-13 23:00:00'], ['edate' => $cal]), $map());
+check('calendar end 2026-02-13 23:00:00 UTC (winter) is 14 February locally', $r['end_date'], '2026-02-14');
+check('and the when line ends on 14 February', str_contains($r['when'], '14 februari 2026'), true);
+check('summer: 2026-07-03 22:00:00 UTC is 4 July', $run($calRow(['edate' => '2026-07-03 22:00:00'], ['edate' => $cal], '2026-07-01 10:00:00'), $map())['end_date'], '2026-07-04');
+check('calendar bare date counts as UTC midnight: same local day', $run($calRow(['edate' => '2026-02-14'], ['edate' => $cal]), $map())['end_date'], '2026-02-14');
+check('text field end date is read as local (no shift)', $run($calRow(['edate' => '2026-02-13 23:00:00'], ['edate' => $text]), $map())['end_date'], '2026-02-13');
+check('no meta: read as local (as before)', $run($calRow(['edate' => '2026-02-13 23:00:00'], []), $map())['end_date'], '2026-02-13');
+check('text field with filter user_utc is UTC', $run($calRow(['edate' => '2026-02-13 23:00:00'], ['edate' => ['type' => 'text', 'params' => ['filter' => 'user_utc']]]), $map())['end_date'], '2026-02-14');
+check('calendar start field 2026-02-13 23:00:00 is a 14 February start', $run($calRow(['datum' => '2026-02-13 23:00:00'], ['datum' => $cal]), $map('field:datum'))['start_date'], '2026-02-14');
+check('calendar 0000-00-00 00:00:00: no date', $run($calRow(['edate' => '0000-00-00 00:00:00'], ['edate' => $cal]), $map())['end_date'], null);
+check('calendar end before start (UTC-converted) is dropped', $run($calRow(['edate' => '2026-02-10 23:00:00'], ['edate' => $cal]), $map())['end_date'], null);
+
 finish('EventDates');

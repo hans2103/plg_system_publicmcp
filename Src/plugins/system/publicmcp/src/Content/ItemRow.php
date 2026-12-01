@@ -41,6 +41,9 @@ final class ItemRow
 	 *                                                               the collections the item belongs to.
 	 * @param   list<array{id: int, alias: string, title: string, parent_id: int}>  $tags  Published, guest-accessible tags.
 	 * @param   list<string>                           $collections  Names of the requested collections the item is in.
+	 * @param   array<string, array{type: string, params: array<string, mixed>}>  $fieldMeta  Field name => its
+	 *                                                               type and decoded fieldparams, for the
+	 *                                                               fields in $fieldValues.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
@@ -58,7 +61,8 @@ final class ItemRow
 		public readonly string $metadesc,
 		public readonly array $fieldValues,
 		public readonly array $tags,
-		public readonly array $collections = []
+		public readonly array $collections = [],
+		public readonly array $fieldMeta = []
 	) {
 	}
 }

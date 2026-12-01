@@ -62,6 +62,13 @@ final class ContentRepository implements ContentSource
 	private const DATE_REGEXP = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 	/**
+	 * A UTC field value (calendar field): a date, optionally with a time (first 19 characters).
+	 *
+	 * @since  __DEPLOY_VERSION__
+	 */
+	private const DATETIME_REGEXP = '^[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2}:[0-9]{2})?$';
+
+	/**
 	 * @var list<int>
 	 * @since  __DEPLOY_VERSION__
 	 */
@@ -131,9 +138,11 @@ final class ContentRepository implements ContentSource
 	 * Upcoming items of an events collection, by start ascending.
 	 *
 	 * An item is in the window when it starts on or after the local day $fromDate, or its end-date
-	 * field holds a valid local date on or after $fromDate (multi-day item still running), and it
-	 * starts before the local day after $toDate. A blank, `0000-00-00` or unparseable end date
-	 * counts as no end date.
+	 * field holds a valid date on or after $fromDate (multi-day item still running, also on its last
+	 * day), and it starts before the local day after $toDate. A blank, `0000-00-00` or unparseable end
+	 * date counts as no end date. Field dates are read in their stored format (see FieldFormat): a
+	 * calendar field holds UTC and is compared as a full datetime with the UTC moment of local
+	 * midnight; any other field holds a local date and is compared as text.
 	 *
 	 * @param   Collection    $c           An events collection.
 	 * @param   string        $fromDate    Local date YYYY-MM-DD (inclusive).
@@ -159,20 +168,22 @@ final class ContentRepository implements ContentSource
 		$tagGroups       = $this->resolveTagGroups($c, $tagAliases);
 		$mapping         = $c->event;
 		$query           = $this->baseQuery([$c]);
-		$start           = $this->startExpression($query, $mapping);
+		$startExpr       = $this->startExpression($query, $mapping);
 
-		if ($start === null) {
+		if ($startExpr === null) {
 			// The start field does not exist (or is not public): nothing can be dated.
 			return new Page([], null);
 		}
 
-		$isField = str_starts_with($mapping->startSource, 'field:');
-		$bound   = fn (\DateTimeImmutable $d): string => $this->param($query, $isField ? $d->format('Y-m-d') : $this->utc($d));
+		// A UTC start (created, publish_up, calendar field) compares with the UTC moment of local
+		// midnight; a local-date field with the local date.
+		[$start, $startUtc] = $startExpr;
+		$bound   = fn (\DateTimeImmutable $d): string => $this->param($query, $startUtc ? $this->utc($d) : $d->format('Y-m-d'));
 		$startOn = $start() . ' >= ' . $bound($from);
-		$endIds  = $mapping->endDateField !== null ? $this->fieldIds([$mapping->endDateField]) : [];
+		$endIds  = $mapping->endDateField !== null ? $this->fieldKinds([$mapping->endDateField]) : [];
 
 		if ($endIds !== []) {
-			$startOn = '(' . $startOn . ' OR ' . $this->endDateOnOrAfter($query, $endIds, $from->format('Y-m-d')) . ')';
+			$startOn = '(' . $startOn . ' OR ' . $this->endDateOnOrAfter($query, $endIds, $from) . ')';
 		}
 
 		// An item without a (valid) start is never listed, even when its end date qualifies.
@@ -459,64 +470,129 @@ final class ContentRepository implements ContentSource
 	}
 
 	/**
-	 * A factory for the start expression of an events collection. Called once per use, so every
-	 * occurrence in the query gets its own bound parameters. Null when a start field is missing.
+	 * A factory for the start expression of an events collection, and whether it yields UTC. Called once
+	 * per use, so every occurrence in the query gets its own bound parameters. Null when a start field
+	 * is missing.
 	 *
 	 * @param   DatabaseQuery  $query    The query (for the bindings).
 	 * @param   EventMapping   $mapping  The mapping.
 	 *
-	 * @return  (\Closure(): string)|null
+	 * @return  array{0: \Closure(): string, 1: bool}|null
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private function startExpression(DatabaseQuery $query, EventMapping $mapping): ?\Closure
+	private function startExpression(DatabaseQuery $query, EventMapping $mapping): ?array
 	{
 		if ($mapping->startSource === 'created' || $mapping->startSource === 'publish_up') {
 			$column = $this->db->quoteName('a.' . $mapping->startSource);
 
-			return static fn (): string => $column;
+			return [static fn (): string => $column, true];
 		}
 
 		if (!str_starts_with($mapping->startSource, 'field:')) {
 			throw new \InvalidArgumentException('Unknown start source ' . $mapping->startSource . '.');
 		}
 
-		$ids = $this->fieldIds([substr($mapping->startSource, 6)]);
+		$kinds = $this->fieldKinds([substr($mapping->startSource, 6)]);
 
-		if ($ids === []) {
+		if ($kinds === []) {
 			return null;
 		}
 
-		// The first ten characters of the field value: a local date, compared as text. A '0000-00-00'
-		// (or other non-date) start yields NULL, so the item is never listed.
-		return fn (): string => '(SELECT MIN(' . $this->datePart('fs.value') . ') FROM ' . $this->db->quoteName('#__fields_values', 'fs')
+		// One name is one field in a context; should it ever be several, UTC wins only when all are UTC.
+		$utc = !\in_array(false, $kinds, true);
+		$ids = array_keys($kinds);
+
+		// Local field: the first ten characters, a local date compared as text. UTC field: the value as a
+		// full UTC datetime. A '0000-00-00' (or other non-date) start yields NULL, so the item is never listed.
+		return [fn (): string => '(SELECT MIN(' . $this->dateValue($query, 'fs.value', $utc) . ') FROM ' . $this->db->quoteName('#__fields_values', 'fs')
 			. ' WHERE ' . $this->db->quoteName('fs.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
 			. ' AND ' . $this->db->quoteName('fs.field_id') . ' IN (' . implode(',', $query->bindArray($ids)) . ')'
 			. ' AND ' . $this->fieldAssigned($this->db->quoteName('fs.field_id'), 'c')
-			. ' AND ' . $this->datePart('fs.value') . $query->regexp($this->param($query, self::DATE_REGEXP))
-			. ' AND ' . $this->datePart('fs.value') . ' > ' . $this->param($query, '0000-00-00') . ')';
+			. ' AND ' . $this->validDate($query, 'fs.value', $utc) . ')', $utc];
 	}
 
 	/**
-	 * SQL condition: the end-date field holds a valid local date on or after $fromDate.
+	 * SQL condition: the end-date field holds a valid date on or after local midnight of $from (for a
+	 * UTC field: a UTC datetime on or after that moment; for a local field: a local date on or after it).
 	 *
-	 * @param   DatabaseQuery  $query     The query (for the bindings).
-	 * @param   list<int>      $fieldIds  Ids of the end-date field.
-	 * @param   string         $fromDate  Local date YYYY-MM-DD.
+	 * @param   DatabaseQuery       $query  The query (for the bindings).
+	 * @param   array<int, bool>    $kinds  Ids of the end-date field => whether it stores UTC.
+	 * @param   \DateTimeImmutable  $from   Local midnight of the first day of the window.
 	 *
 	 * @return  string
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private function endDateOnOrAfter(DatabaseQuery $query, array $fieldIds, string $fromDate): string
+	private function endDateOnOrAfter(DatabaseQuery $query, array $kinds, \DateTimeImmutable $from): string
 	{
-		// '0000-00-00…' passes the pattern but is never >= a real date, so it counts as no end date.
-		return 'EXISTS (SELECT 1 FROM ' . $this->db->quoteName('#__fields_values', 'fe')
-			. ' WHERE ' . $this->db->quoteName('fe.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
-			. ' AND ' . $this->db->quoteName('fe.field_id') . ' IN (' . implode(',', $query->bindArray($fieldIds)) . ')'
-			. ' AND ' . $this->fieldAssigned($this->db->quoteName('fe.field_id'), 'c')
-			. ' AND ' . $this->datePart('fe.value') . $query->regexp($this->param($query, self::DATE_REGEXP))
-			. ' AND ' . $this->datePart('fe.value') . ' >= ' . $this->param($query, $fromDate) . ')';
+		$parts = [];
+
+		foreach ([true, false] as $utc) {
+			$ids = array_keys(array_filter($kinds, static fn (bool $k): bool => $k === $utc));
+
+			if ($ids === []) {
+				continue;
+			}
+
+			// '0000-00-00…' passes the pattern but is never >= a real date, so it counts as no end date.
+			$parts[] = 'EXISTS (SELECT 1 FROM ' . $this->db->quoteName('#__fields_values', 'fe')
+				. ' WHERE ' . $this->db->quoteName('fe.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
+				. ' AND ' . $this->db->quoteName('fe.field_id') . ' IN (' . implode(',', $query->bindArray($ids)) . ')'
+				. ' AND ' . $this->fieldAssigned($this->db->quoteName('fe.field_id'), 'c')
+				. ' AND ' . $this->validDate($query, 'fe.value', $utc)
+				. ' AND ' . $this->dateValue($query, 'fe.value', $utc) . ' >= '
+				. $this->param($query, $utc ? $this->utc($from) : $from->format('Y-m-d')) . ')';
+		}
+
+		return \count($parts) === 1 ? $parts[0] : '(' . implode(' OR ', $parts) . ')';
+	}
+
+	/**
+	 * SQL for the comparable date of a field value: the first ten characters for a local date; for a
+	 * UTC value the first 19 characters, a bare date padded with ` 00:00:00` (UTC midnight), so it
+	 * compares correctly with a `Y-m-d H:i:s` bound.
+	 *
+	 * @param   DatabaseQuery  $query   The query (for the bindings).
+	 * @param   string         $column  Column name.
+	 * @param   boolean        $utc     Whether the field stores UTC.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function dateValue(DatabaseQuery $query, string $column, bool $utc): string
+	{
+		if (!$utc) {
+			return $this->datePart($column);
+		}
+
+		$full = 'SUBSTRING(' . $this->db->quoteName($column) . ', 1, 19)';
+
+		return '(CASE WHEN ' . $query->charLength($full) . ' = 10 THEN '
+			. $query->concatenate([$this->datePart($column), $this->param($query, ' 00:00:00')])
+			. ' ELSE ' . $full . ' END)';
+	}
+
+	/**
+	 * SQL condition: the field value starts with a real-looking date (UTC: optionally with a full time)
+	 * after 0000-00-00.
+	 *
+	 * @param   DatabaseQuery  $query   The query (for the bindings).
+	 * @param   string         $column  Column name.
+	 * @param   boolean        $utc     Whether the field stores UTC.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function validDate(DatabaseQuery $query, string $column, bool $utc): string
+	{
+		$shape = $utc
+			? 'SUBSTRING(' . $this->db->quoteName($column) . ', 1, 19)' . $query->regexp($this->param($query, self::DATETIME_REGEXP))
+			: $this->datePart($column) . $query->regexp($this->param($query, self::DATE_REGEXP));
+
+		return $shape . ' AND ' . $this->datePart($column) . ' > ' . $this->param($query, '0000-00-00');
 	}
 
 	/**
@@ -560,15 +636,16 @@ final class ContentRepository implements ContentSource
 	}
 
 	/**
-	 * Ids of published, guest-accessible com_content.article fields with these names.
+	 * Ids of published, guest-accessible com_content.article fields with these names, each with whether
+	 * it stores its dates in UTC (FieldFormat::storesUtc()).
 	 *
 	 * @param   list<string>  $names  Field names.
 	 *
-	 * @return  list<int>
+	 * @return  array<int, bool>  id => stores UTC
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private function fieldIds(array $names): array
+	private function fieldKinds(array $names): array
 	{
 		$names = array_values(array_unique(array_filter($names, static fn (string $n): bool => $n !== '')));
 
@@ -576,9 +653,30 @@ final class ContentRepository implements ContentSource
 			return [];
 		}
 
-		$query = $this->fieldQuery($names)->select($this->db->quoteName('f.id'));
+		$query = $this->fieldQuery($names)->select($this->db->quoteName(['f.id', 'f.type', 'f.fieldparams']));
+		$kinds = [];
 
-		return array_map('intval', $this->db->setQuery($query)->loadColumn());
+		foreach ($this->db->setQuery($query)->loadObjectList() as $r) {
+			$kinds[(int) $r->id] = FieldFormat::storesUtc((string) $r->type, self::params($r->fieldparams));
+		}
+
+		return $kinds;
+	}
+
+	/**
+	 * Decodes a fieldparams column into an array (anything else gives []).
+	 *
+	 * @param   mixed  $json  The column value.
+	 *
+	 * @return  array<string, mixed>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function params(mixed $json): array
+	{
+		$decoded = \is_string($json) && $json !== '' ? json_decode($json, true) : null;
+
+		return \is_array($decoded) ? $decoded : [];
 	}
 
 	/**
@@ -724,7 +822,7 @@ final class ContentRepository implements ContentSource
 			}
 		}
 
-		$values = $this->fieldValues($ids, array_values(array_unique($allNames)));
+		[$values, $meta] = $this->fieldValues($ids, array_values(array_unique($allNames)));
 		$tags   = $this->tags($ids);
 		$items  = [];
 
@@ -735,6 +833,8 @@ final class ContentRepository implements ContentSource
 			foreach ($membership[$id] as $c) {
 				$allowed = array_merge($allowed, $this->fieldNames($c));
 			}
+
+			$fields = array_intersect_key($values[$id] ?? [], array_flip($allowed));
 
 			$items[] = new ItemRow(
 				$id,
@@ -748,9 +848,10 @@ final class ContentRepository implements ContentSource
 				$row->publish_up === null ? null : (string) $row->publish_up,
 				(string) $row->modified,
 				(string) $row->metadesc,
-				array_intersect_key($values[$id] ?? [], array_flip($allowed)),
+				$fields,
 				$tags[$id] ?? [],
-				array_map(static fn (Collection $c): string => $c->name, $membership[$id])
+				array_map(static fn (Collection $c): string => $c->name, $membership[$id]),
+				array_intersect_key($meta, $fields)
 			);
 		}
 
@@ -851,19 +952,20 @@ final class ContentRepository implements ContentSource
 	 * @param   list<int>     $ids    Item ids.
 	 * @param   list<string>  $names  Field names.
 	 *
-	 * @return  array<int, array<string, string|list<string>>>  item id => name => value(s)
+	 * @return  array{0: array<int, array<string, string|list<string>>>, 1: array<string, array{type: string, params: array<string, mixed>}>}
+	 *          [item id => name => value(s), name => type and fieldparams]
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
 	private function fieldValues(array $ids, array $names): array
 	{
 		if ($ids === [] || $names === []) {
-			return [];
+			return [[], []];
 		}
 
 		$db    = $this->db;
 		$query = $this->fieldQuery($names)
-			->select($db->quoteName(['v.item_id', 'f.name', 'v.value']))
+			->select($db->quoteName(['v.item_id', 'f.name', 'v.value', 'f.type', 'f.fieldparams']))
 			->join('INNER', $db->quoteName('#__fields_values', 'v'), $db->quoteName('v.field_id') . ' = ' . $db->quoteName('f.id'))
 			->join('INNER', $db->quoteName('#__content', 'vi'), $db->quoteName('vi.id') . ' = ' . $db->quoteName('v.item_id'))
 			->join('INNER', $db->quoteName('#__categories', 'vc'), $db->quoteName('vc.id') . ' = ' . $db->quoteName('vi.catid'));
@@ -872,11 +974,14 @@ final class ContentRepository implements ContentSource
 			->order($db->quoteName(['v.item_id', 'f.name']));
 
 		$values = [];
+		$meta   = [];
 
 		foreach ($db->setQuery($query)->loadObjectList() as $r) {
 			$item  = (int) $r->item_id;
 			$name  = (string) $r->name;
 			$value = (string) $r->value;
+
+			$meta[$name] ??= ['type' => (string) $r->type, 'params' => self::params($r->fieldparams)];
 
 			if (!isset($values[$item][$name])) {
 				$values[$item][$name] = $value;
@@ -887,7 +992,7 @@ final class ContentRepository implements ContentSource
 			}
 		}
 
-		return $values;
+		return [$values, $meta];
 	}
 
 	/**

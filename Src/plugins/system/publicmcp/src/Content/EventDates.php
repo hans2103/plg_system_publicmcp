@@ -31,8 +31,10 @@ final class EventDates
 	/**
 	 * Builds the agenda data of one item.
 	 *
-	 * Start date, like ContentRepository: `created` / `publish_up` are UTC and become the local date; a
-	 * `field:<name>` value is already a local date, of which the first 10 characters count. A field
+	 * Start date, like ContentRepository: `created` / `publish_up` are UTC and become the local date. A
+	 * `field:<name>` value and the end-date value are read in the field's own stored format (see
+	 * FieldFormat): a calendar field holds UTC and is converted to the site timezone, any other field
+	 * holds a local date (first 10 characters). A field
 	 * start that is missing, blank, `0000-00-00` or not a real date gives `start_date` null and an empty
 	 * `when` (no invented date); `upcoming()` leaves such an item out as well. An unknown start source
 	 * throws InvalidArgumentException.
@@ -52,7 +54,7 @@ final class EventDates
 	public static function from(ItemRow $row, EventMapping $m, \DateTimeZone $tz, string $locale): array
 	{
 		$start = self::startDate($row, $m, $tz);
-		$end   = $start !== null ? self::endDate($row, $m, $start) : null;
+		$end   = $start !== null ? self::endDate($row, $m, $start, $tz) : null;
 		$sTime = self::text($row, $m->startTimeField);
 		$eTime = self::text($row, $m->endTimeField);
 
@@ -78,7 +80,7 @@ final class EventDates
 	private static function startDate(ItemRow $row, EventMapping $m, \DateTimeZone $tz): ?string
 	{
 		if (str_starts_with($m->startSource, 'field:')) {
-			return self::localDate(self::first($row->fieldValues[substr($m->startSource, 6)] ?? null));
+			return self::fieldDate($row, substr($m->startSource, 6), $tz);
 		}
 
 		if ($m->startSource !== 'created' && $m->startSource !== 'publish_up') {
@@ -93,43 +95,41 @@ final class EventDates
 	/**
 	 * @param   ItemRow       $row    The item.
 	 * @param   EventMapping  $m      The mapping.
-	 * @param   string        $start  Local start date.
+	 * @param   string         $start  Local start date.
+	 * @param   \DateTimeZone  $tz     Site timezone.
 	 *
 	 * @return  string|null
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private static function endDate(ItemRow $row, EventMapping $m, string $start): ?string
+	private static function endDate(ItemRow $row, EventMapping $m, string $start, \DateTimeZone $tz): ?string
 	{
 		if ($m->endDateField === null) {
 			return null;
 		}
 
-		$end = self::localDate(self::first($row->fieldValues[$m->endDateField] ?? null));
+		$end = self::fieldDate($row, $m->endDateField, $tz);
 
 		return $end !== null && $end >= $start ? $end : null;
 	}
 
 	/**
-	 * The first 10 characters of a value when they are a real local date (rejects 0000-00-00, 2026-02-30).
+	 * The local date in a field (rejects 0000-00-00, 2026-02-30): UTC-stored fields are converted.
 	 *
-	 * @param   string|null  $value  Raw value.
+	 * @param   ItemRow        $row   The item.
+	 * @param   string         $name  Field name.
+	 * @param   \DateTimeZone  $tz    Site timezone.
 	 *
 	 * @return  string|null
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private static function localDate(?string $value): ?string
+	private static function fieldDate(ItemRow $row, string $name, \DateTimeZone $tz): ?string
 	{
-		if ($value === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $value, $p)) {
-			return null;
-		}
+		$meta = $row->fieldMeta[$name] ?? null;
+		$utc  = $meta !== null && FieldFormat::storesUtc($meta['type'], $meta['params']);
 
-		if (!checkdate((int) $p[2], (int) $p[3], (int) $p[1]) || (int) $p[1] < 1) {
-			return null;
-		}
-
-		return substr($value, 0, 10);
+		return FieldFormat::localDate(self::first($row->fieldValues[$name] ?? null), $utc, $tz);
 	}
 
 	/**

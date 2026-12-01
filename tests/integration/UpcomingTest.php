@@ -14,6 +14,7 @@ require __DIR__ . '/bootstrap.php';
 use HKweb\Plugin\System\PublicMcp\Config\Collection;
 use HKweb\Plugin\System\PublicMcp\Config\EventMapping;
 use HKweb\Plugin\System\PublicMcp\Content\ContentRepository;
+use HKweb\Plugin\System\PublicMcp\Content\EventDates;
 use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
 
 $utc    = new \DateTimeZone('UTC');
@@ -125,6 +126,46 @@ try {
 	$fx->fieldValue($edate, $fBad, $day(5));
 	check('field start 0000-00-00 or garbage with a future end date is not listed', array_intersect([$fZero, $fBad], $ids($repo->upcoming($byFieldEnd, $day(0), null, [], 20, 0)->items)), []);
 	check('field start value is in fieldValues', $repo->find([$byField], $fToday)?->fieldValues[$start] ?? null, $day(0) . ' 00:00:00');
+
+
+	echo "\nCalendar fields store UTC (C2): end and start dates in the field's own format\n";
+	$calCat   = $fx->category('events-calendar');
+	$calEnd   = $fx->field('edate-calendar', type: 'calendar', fieldparams: '{"showtime":0}');
+	$textEnd  = $fx->field('edate-text');
+	$calStart = $fx->field('start-calendar', type: 'calendar');
+	// 14 February entered in the site timezone, saved by Joomla's USER_UTC filter.
+	$feb14Utc = (new \DateTimeImmutable('2026-02-14 00:00:00', $siteTz))->setTimezone($utc)->format('Y-m-d H:i:s');
+
+	if ($siteTz->getName() === 'Europe/Amsterdam') {
+		check('14 Feb in Amsterdam is stored as 2026-02-13 23:00:00', $feb14Utc, '2026-02-13 23:00:00');
+	}
+
+	$calMulti = $fx->article('calendar-multi-day', $calCat['id'], ['created' => '2026-02-12 19:00:00']);
+	$fx->fieldValue($calEnd, $calMulti, $feb14Utc);
+	$txtMulti = $fx->article('text-end-multi-day', $calCat['id'], ['created' => '2026-02-12 19:00:00']);
+	$fx->fieldValue($textEnd, $txtMulti, '2026-02-13');
+	$calColl  = new Collection('fixture_cal', 'C', '', 'events', [$calCat['id']], false, [], [], new EventMapping('created', $calEnd, null, null, []));
+	$txtColl  = new Collection('fixture_txt', 'T', '', 'events', [$calCat['id']], false, [], [], new EventMapping('created', $textEnd, null, null, []));
+	check('calendar end 14 Feb: still listed on its last day (14 Feb)', \in_array($calMulti, $ids($repo->upcoming($calColl, '2026-02-14', '2026-02-14', [], 20, 0)->items), true), true);
+	check('calendar end 14 Feb: over on 15 Feb', \in_array($calMulti, $ids($repo->upcoming($calColl, '2026-02-15', '2026-02-15', [], 20, 0)->items), true), false);
+	check('text end 2026-02-13 (local): over on 14 Feb', \in_array($txtMulti, $ids($repo->upcoming($txtColl, '2026-02-14', '2026-02-14', [], 20, 0)->items), true), false);
+	check('text end 2026-02-13 (local): listed on 13 Feb', \in_array($txtMulti, $ids($repo->upcoming($txtColl, '2026-02-13', '2026-02-13', [], 20, 0)->items), true), true);
+	$found = $repo->find([$calColl], $calMulti);
+	check('field meta of the calendar end field is loaded', $found?->fieldMeta[$calEnd]['type'] ?? null, 'calendar');
+	check('EventDates: end_date is 14 February', $found !== null ? EventDates::from($found, $calColl->event, $siteTz, 'nl_NL')['end_date'] : null, '2026-02-14');
+
+	$calCat2   = $fx->category('events-calendar-start');
+	$calStart1 = $fx->article('calendar-start-14', $calCat2['id'], ['created' => '2026-01-01 10:00:00']);
+	$fx->fieldValue($calStart, $calStart1, $feb14Utc);
+	$calStart2 = $fx->article('calendar-start-bare', $calCat2['id'], ['created' => '2026-01-01 10:00:00']);
+	$fx->fieldValue($calStart, $calStart2, '2026-02-15');
+	$calStartColl = new Collection('fixture_calstart', 'S', '', 'events', [$calCat2['id']], false, [], [], new EventMapping('field:' . $calStart, null, null, null, []));
+	check('calendar start 14 Feb: listed on 14 Feb only', $ids($repo->upcoming($calStartColl, '2026-02-14', '2026-02-14', [], 20, 0)->items), [$calStart1]);
+	check('calendar start 14 Feb: not on 13 Feb', $ids($repo->upcoming($calStartColl, '2026-02-13', '2026-02-13', [], 20, 0)->items), []);
+	check('calendar bare date 2026-02-15 (UTC midnight): listed on 15 Feb', $ids($repo->upcoming($calStartColl, '2026-02-15', '2026-02-15', [], 20, 0)->items), [$calStart2]);
+	check('calendar starts ordered by UTC moment', $ids($repo->upcoming($calStartColl, '2026-02-01', null, [], 20, 0)->items), [$calStart1, $calStart2]);
+	$f1 = $repo->find([$calStartColl], $calStart1);
+	check('EventDates: calendar start_date 14 February', $f1 !== null ? EventDates::from($f1, $calStartColl->event, $siteTz, 'nl_NL')['start_date'] : null, '2026-02-14');
 
 	echo "\nEnd-date field must be public and assigned\n";
 	$hiddenCat  = $fx->category('events-hidden-end');
