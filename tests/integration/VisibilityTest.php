@@ -195,6 +195,21 @@ try {
 	check('search() 201 chars throws', thrownBy(static fn () => $repo->search([$withSub], str_repeat('a', 201), 20, 0)), \InvalidArgumentException::class);
 	check('search() 200 chars is fine', thrownBy(static fn () => $repo->search([$withSub], str_repeat('é', 200), 20, 0)), null);
 	check('search() no collections -> empty', $repo->search([], 'publicmcptoken', 20, 0)->items, []);
+
+	echo "\nsearch() in block-JSON intro text (I3)\n";
+	$blockIntro = (string) json_encode(['articletext0' => ['text' => '<p>Eén keer per jaar: café-avond, één tafel, en/of "pubquiz" — ideeën welkom.</p>']]);
+	check('fixture intro text really is escaped JSON', str_contains($blockIntro, '\u00e9') && str_contains($blockIntro, '\/') && !str_contains($blockIntro, 'café'), true);
+	$blockItem = $fx->article('block-json', $r['id'], ['title' => 'PublicMCP fixture block', 'introtext' => $blockIntro]);
+	$plainItem = $fx->article('plain-cafe', $r['id'], ['title' => 'PublicMCP fixture plain', 'introtext' => '<p>Het café is open.</p>']);
+	$hits      = static fn (string $q): array => $ids($repo->search([$withSub], $q, 20, 0)->items);
+	check("search('café') finds the block-JSON body and the plain one", $sorted($hits('café')), $sorted([$blockItem, $plainItem]));
+	check("search('één') finds the block-JSON body", $hits('één'), [$blockItem]);
+	check("search('ideeën') finds the block-JSON body", $hits('ideeën'), [$blockItem]);
+	check("search('en/of') finds the escaped slash", $hits('en/of'), [$blockItem]);
+	check("search('\"pubquiz\"') finds the escaped quotes", $hits('"pubquiz"'), [$blockItem]);
+	check("search('% \\u00e9') stays literal (no wildcard)", $hits('%\\u00e9'), []);
+	check('jsonForms of plain ASCII is empty', ContentRepository::jsonForms('carnaval'), []);
+	check('jsonForms of café', ContentRepository::jsonForms('café'), ['caf\\u00e9']);
 } finally {
 	$fx->cleanup();
 }

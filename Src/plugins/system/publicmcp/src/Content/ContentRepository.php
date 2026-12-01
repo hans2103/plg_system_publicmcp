@@ -241,15 +241,53 @@ final class ContentRepository implements ContentSource
 		 * backslash is doubled first, so it stays a literal backslash in the pattern instead of
 		 * escaping the next character (e.g. "\" would otherwise turn the trailing % literal).
 		 */
-		$like    = $this->db->quote('%' . $this->db->escape(str_replace('\\', '\\\\', $term), true) . '%', false);
+		$pattern = fn (string $text): string => $this->db->quote('%' . $this->db->escape(str_replace('\\', '\\\\', $text), true) . '%', false);
+		$like    = $pattern($term);
 		$columns = ['a.title', 'a.introtext', 'a.fulltext', 'a.metadesc'];
 		$sql     = $this->baseQuery($collections);
-		$sql->where('(' . implode(' OR ', array_map(fn (string $col): string => $this->db->quoteName($col) . ' LIKE ' . $like, $columns)) . ')');
+		$terms   = array_map(fn (string $col): string => $this->db->quoteName($col) . ' LIKE ' . $like, $columns);
+
+		// Intro text stored as block JSON escapes non-ASCII (\u00e9), quotes and slashes: also look for
+		// the term in those escaped forms. Harmless on plain HTML, where they never match by accident.
+		foreach (self::jsonForms($term) as $escaped) {
+			$terms[] = $this->db->quoteName('a.introtext') . ' LIKE ' . $pattern($escaped);
+		}
+
+		$sql->where('(' . implode(' OR ', $terms) . ')');
 
 		$date = 'COALESCE(' . $this->db->quoteName('a.publish_up') . ', ' . $this->db->quoteName('a.created') . ')';
 		$sql->order($date . ' DESC')->order($this->db->quoteName('a.id') . ' DESC');
 
 		return $this->page($sql, $collections, $limit, $offset);
+	}
+
+	/**
+	 * The forms a term takes inside a JSON string (what json_encode writes, with and without escaped
+	 * Unicode), leaving out the ones equal to the term itself.
+	 *
+	 * @param   string  $term  The search term.
+	 *
+	 * @return  list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function jsonForms(string $term): array
+	{
+		$forms = [];
+
+		foreach ([0, JSON_UNESCAPED_UNICODE] as $flags) {
+			$encoded = json_encode($term, $flags);
+
+			if (\is_string($encoded)) {
+				$form = substr($encoded, 1, -1);
+
+				if ($form !== $term && !\in_array($form, $forms, true)) {
+					$forms[] = $form;
+				}
+			}
+		}
+
+		return $forms;
 	}
 
 	/**
