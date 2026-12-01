@@ -22,14 +22,14 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 /**
  * list_collections: the collections with description, type and (for events) the tag groups.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ListCollectionsTool extends AbstractTool
 {
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string
 	{
@@ -39,7 +39,7 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
@@ -51,7 +51,7 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array
 	{
@@ -61,7 +61,7 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function run(array $arguments): ToolResult
 	{
@@ -102,7 +102,7 @@ final class ListCollectionsTool extends AbstractTool
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function instructions(string $description, array $collections): string
 	{

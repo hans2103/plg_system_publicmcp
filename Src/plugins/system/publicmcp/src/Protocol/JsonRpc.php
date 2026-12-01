@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * Minimal JSON-RPC 2.0 helpers: parsing and response/error building.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class JsonRpc
 {
@@ -38,7 +38,7 @@ final class JsonRpc
 	 *
 	 * @return  array{0: bool, 1: mixed}  [valid, decoded value]
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function parse(string $body): array
 	{
@@ -57,7 +57,7 @@ final class JsonRpc
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function result(int|string|null $id, mixed $result): array
 	{
@@ -74,7 +74,7 @@ final class JsonRpc
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function error(int|string|null $id, int $code, string $message, mixed $data = null): array
 	{
@@ -94,7 +94,7 @@ final class JsonRpc
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function encode(array $payload): string
 	{

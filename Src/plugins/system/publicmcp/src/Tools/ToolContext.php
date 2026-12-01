@@ -24,7 +24,7 @@ use HKweb\Plugin\System\PublicMcp\Content\ContentSource;
  * What every tool shares: the content source (built lazily, so tools/list never touches the
  * database), the collections, the presenter, the result limit, messages and error logging.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ToolContext
 {
@@ -52,7 +52,7 @@ final class ToolContext
 	 * @param   callable                   $translate      fn(string $key, string ...$args): string, user-facing messages.
 	 * @param   callable|null              $logger         fn(\Throwable): void, told about unexpected failures.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		callable $sourceFactory,
@@ -75,7 +75,7 @@ final class ToolContext
 	 *
 	 * @return  ContentSource
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function source(): ContentSource
 	{
@@ -90,7 +90,7 @@ final class ToolContext
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function t(string $key, string ...$args): string
 	{
@@ -104,7 +104,7 @@ final class ToolContext
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function log(\Throwable $e): void
 	{
@@ -124,7 +124,7 @@ final class ToolContext
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function today(): string
 	{

@@ -24,14 +24,14 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 /**
  * search: a keyword in the title, text or meta description, in one or all collections.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class SearchTool extends AbstractTool
 {
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string
 	{
@@ -41,7 +41,7 @@ final class SearchTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
@@ -53,7 +53,7 @@ final class SearchTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array
 	{
@@ -78,7 +78,7 @@ final class SearchTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function run(array $arguments): ToolResult
 	{

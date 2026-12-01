@@ -27,7 +27,7 @@ use League\HTMLToMarkdown\HtmlConverter;
  * injected runner execute them. Then the HTML is sanitised (comments, unsafe link and image targets)
  * and converted. Script, style, iframe and form content never reaches the output.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class TextRenderer
 {
@@ -43,7 +43,7 @@ final class TextRenderer
 	 * @param   boolean   $hasAllowedPlugins    Whether any content plugin is allowed; when false the runner is never called.
 	 * @param   callable|null  $onError         fn(\Throwable): void. Told about a listener or plugin that threw; the text falls back, the call goes on.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly mixed $prepareEvent,
@@ -60,7 +60,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function markdown(ItemRow $row): string
 	{
@@ -94,7 +94,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function htmlToMarkdown(string $html): string
 	{
@@ -108,7 +108,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function convert(string $html): string
 	{
@@ -129,7 +129,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function summary(ItemRow $row, int $maxChars = 300): string
 	{
@@ -167,7 +167,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function stripTags(string $html): string
 	{
@@ -191,7 +191,7 @@ final class TextRenderer
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function report(\Throwable $e): void
 	{
@@ -216,7 +216,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function sanitise(string $html): string
 	{
@@ -267,7 +267,7 @@ final class TextRenderer
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function isSafeUrl(string $url): bool
 	{
@@ -308,7 +308,7 @@ final class TextRenderer
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function tidy(string $markdown): string
 	{
@@ -325,7 +325,7 @@ final class TextRenderer
 	 *
 	 * @return  HtmlConverter
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function converter(): HtmlConverter
 	{

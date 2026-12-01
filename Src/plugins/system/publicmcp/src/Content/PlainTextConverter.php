@@ -31,7 +31,7 @@ use League\HTMLToMarkdown\ElementInterface;
  * a blockquote: it gets a backslash, or keeps its entity directly inside a div. Code spans and
  * blocks have their own converter and are not touched.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class PlainTextConverter extends TextConverter
 {
@@ -40,7 +40,7 @@ final class PlainTextConverter extends TextConverter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function convert(ElementInterface $element): string
 	{
@@ -66,7 +66,7 @@ final class PlainTextConverter extends TextConverter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function decode(string $text): string
 	{

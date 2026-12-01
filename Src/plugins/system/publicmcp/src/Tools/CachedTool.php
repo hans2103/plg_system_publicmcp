@@ -25,7 +25,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
  * arguments, site root and language. The result is the same in both protocol eras, so the era is not
  * part of the key. Errors (a ToolException) are never cached.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class CachedTool implements ToolInterface
 {
@@ -42,7 +42,7 @@ final class CachedTool implements ToolInterface
 	 * @param   callable|null  $resolve   fn(string $name, array $arguments): array, the arguments as the key
 	 *                                    should see them (e.g. a defaulted date filled in); null keeps them.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly ToolInterface $inner,
@@ -57,7 +57,7 @@ final class CachedTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string
 	{
@@ -67,7 +67,7 @@ final class CachedTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
@@ -77,7 +77,7 @@ final class CachedTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array
 	{
@@ -87,7 +87,7 @@ final class CachedTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function call(array $arguments): ToolResult
 	{
@@ -106,7 +106,7 @@ final class CachedTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function keyArguments(array $arguments): array
 	{
@@ -120,7 +120,7 @@ final class CachedTool implements ToolInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function encode(ToolResult $result): string
 	{
@@ -137,7 +137,7 @@ final class CachedTool implements ToolInterface
 	 *
 	 * @return  ToolResult|null  Null when the string is not a serialised result.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function decode(string $json): ?ToolResult
 	{

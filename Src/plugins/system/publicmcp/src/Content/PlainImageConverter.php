@@ -26,7 +26,7 @@ use League\HTMLToMarkdown\ElementInterface;
  * keep their numeric entities: those would end the alt text or start emphasis. The title (between
  * double quotes) is left as the library writes it.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class PlainImageConverter extends ImageConverter
 {
@@ -35,7 +35,7 @@ final class PlainImageConverter extends ImageConverter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function convert(ElementInterface $element): string
 	{

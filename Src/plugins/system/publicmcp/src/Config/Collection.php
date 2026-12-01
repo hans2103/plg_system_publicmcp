@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Config;
 /**
  * One collection: a named set of categories that the endpoint exposes.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class Collection
 {
@@ -34,7 +34,7 @@ final class Collection
 	 * @param   list<int>          $tagGroupParentIds     Parent tag ids; their children are the filter values.
 	 * @param   EventMapping|null  $event                 Agenda mapping, only for 'events'.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		public readonly string $name,

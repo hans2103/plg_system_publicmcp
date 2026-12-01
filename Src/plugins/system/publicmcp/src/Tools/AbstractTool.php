@@ -26,14 +26,14 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
  * Shared argument checks and failure handling. A ToolException is a message for the user; any
  * other failure is logged and becomes a generic message, so no exception text or path leaks.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 abstract class AbstractTool implements ToolInterface
 {
 	/**
 	 * @param   ToolContext  $ctx  Shared context.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(protected readonly ToolContext $ctx)
 	{
@@ -48,7 +48,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  For an error the user should see.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	final public function call(array $arguments): ToolResult
 	{
@@ -84,7 +84,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  For an error the user should see.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	abstract protected function run(array $arguments): ToolResult;
 
@@ -93,7 +93,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function limitSchema(): array
 	{
@@ -112,7 +112,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function collectionSchema(string $description): array
 	{
@@ -131,7 +131,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function cursorSchema(): array
 	{
@@ -147,7 +147,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  Unknown collection (the message lists the valid names).
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function collection(mixed $value): Collection
 	{
@@ -173,7 +173,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  Not a positive integer.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function limit(mixed $value): int
 	{
@@ -199,7 +199,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  Not a cursor of this server.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function offset(mixed $value): int
 	{
@@ -224,7 +224,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  Not a valid date.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function date(string $name, mixed $value): ?string
 	{
@@ -250,7 +250,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  ToolResult
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function listResult(Page $page): ToolResult
 	{
@@ -276,7 +276,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  int|null  Null when it is not an integer.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected static function integer(mixed $value): ?int
 	{
@@ -302,7 +302,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected static function clip(string $value): string
 	{

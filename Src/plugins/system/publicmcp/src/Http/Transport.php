@@ -23,7 +23,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 /**
  * Streamable HTTP transport for the MCP server: POST only, stateless, JSON responses. No Joomla dependency.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class Transport
 {
@@ -46,7 +46,7 @@ final class Transport
 	 * @param   callable|null  $charge          fn(int $units): bool, charges extra work (the tool calls of a
 	 *                                          batch beyond the first) against the rate limit; false = over it.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly McpServer $server,
@@ -66,7 +66,7 @@ final class Transport
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function handle(string $method, array $headers, string $body): HttpResponse
 	{
@@ -90,7 +90,7 @@ final class Transport
 	 *
 	 * @return  array<string, string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function corsHeaders(?string $origin, array $allowedOrigins, string $siteOrigin): array
 	{
@@ -114,7 +114,7 @@ final class Transport
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function route(string $method, array $headers, string $body): HttpResponse
 	{
@@ -190,7 +190,7 @@ final class Transport
 	 *
 	 * @return  array<string, mixed>|null  The JSON-RPC error to answer with, or null when all is well.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function validateModern(\stdClass $message, array $headers): ?array
 	{
@@ -242,7 +242,7 @@ final class Transport
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function isPlain(mixed $value): bool
 	{
@@ -256,7 +256,7 @@ final class Transport
 	 *
 	 * @return  string|null  The name, or null when the base64 is broken.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function decodeName(string $value): ?string
 	{
@@ -276,7 +276,7 @@ final class Transport
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function originAllowed(string $origin): bool
 	{
@@ -290,7 +290,7 @@ final class Transport
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fromBody(?string $body): HttpResponse
 	{
@@ -309,7 +309,7 @@ final class Transport
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function json(int $status, array $payload): HttpResponse
 	{

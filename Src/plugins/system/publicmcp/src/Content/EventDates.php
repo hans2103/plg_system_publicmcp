@@ -24,7 +24,7 @@ use HKweb\Plugin\System\PublicMcp\Config\EventMapping;
  * Joomla-free. Dates are local dates (`YYYY-MM-DD`) in the site timezone. Times are never parsed:
  * the raw field text is passed on and inserted literally into the "when" line.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class EventDates
 {
@@ -49,7 +49,7 @@ final class EventDates
 	 *
 	 * @return  array{start_date: ?string, end_date: ?string, start_time: ?string, end_time: ?string, when: string, location: ?string}
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function from(ItemRow $row, EventMapping $m, \DateTimeZone $tz, string $locale): array
 	{
@@ -75,7 +75,7 @@ final class EventDates
 	 *
 	 * @return  string|null  Local date; null for an unusable field start.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function startDate(ItemRow $row, EventMapping $m, \DateTimeZone $tz): ?string
 	{
@@ -100,7 +100,7 @@ final class EventDates
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function endDate(ItemRow $row, EventMapping $m, string $start, \DateTimeZone $tz): ?string
 	{
@@ -122,7 +122,7 @@ final class EventDates
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function fieldDate(ItemRow $row, string $name, \DateTimeZone $tz): ?string
 	{
@@ -137,7 +137,7 @@ final class EventDates
 	 *
 	 * @return  string|null  The first value, or null.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function first(string|array|null $value): ?string
 	{
@@ -152,7 +152,7 @@ final class EventDates
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function text(ItemRow $row, ?string $field): ?string
 	{
@@ -173,7 +173,7 @@ final class EventDates
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function location(ItemRow $row, EventMapping $m): ?string
 	{
@@ -207,7 +207,7 @@ final class EventDates
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function when(string $start, ?string $end, ?string $sTime, ?string $eTime, \DateTimeZone $tz, string $locale): string
 	{
@@ -243,7 +243,7 @@ final class EventDates
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function format(\DateTimeImmutable $date, string $icu, string $php, \DateTimeZone $tz, string $locale): string
 	{

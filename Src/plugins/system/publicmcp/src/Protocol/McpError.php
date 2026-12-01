@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * MCP-specific JSON-RPC error codes (revision 2026-07-28).
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class McpError
 {

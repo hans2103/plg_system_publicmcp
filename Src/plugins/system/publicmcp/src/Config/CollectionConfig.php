@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Config;
 /**
  * Parses the `collections` subform parameter into Collection objects.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class CollectionConfig
 {
@@ -35,7 +35,7 @@ final class CollectionConfig
 	 *
 	 * @throws  \InvalidArgumentException  On a duplicate or invalid name, an unknown type or an events collection without start source.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function fromParams(array $collectionsParam): array
 	{
@@ -73,7 +73,7 @@ final class CollectionConfig
 	 *
 	 * @throws  \InvalidArgumentException  See fromParams().
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function fromRaw(mixed $param): array
 	{
@@ -89,7 +89,7 @@ final class CollectionConfig
 	 *
 	 * @return  bool
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function isBlank(array $row): bool
 	{
@@ -117,7 +117,7 @@ final class CollectionConfig
 	 *
 	 * @return  Collection
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function parseRow(array $row): Collection
 	{
@@ -156,7 +156,7 @@ final class CollectionConfig
 	 *
 	 * @return  EventMapping
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function eventMapping(string $name, array $row): EventMapping
 	{
@@ -190,7 +190,7 @@ final class CollectionConfig
 	 *
 	 * @return  array<array-key, mixed>|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function toArray(mixed $row): ?array
 	{
@@ -209,7 +209,7 @@ final class CollectionConfig
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function text(array $row, string $key): string
 	{
@@ -226,7 +226,7 @@ final class CollectionConfig
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function optional(array $row, string $key): ?string
 	{
@@ -242,7 +242,7 @@ final class CollectionConfig
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function csv(mixed $value): array
 	{
@@ -260,7 +260,7 @@ final class CollectionConfig
 	 *
 	 * @return  list<int>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function ints(mixed $value): array
 	{
@@ -287,7 +287,7 @@ final class CollectionConfig
 	 *
 	 * @return  bool
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function flag(mixed $value): bool
 	{

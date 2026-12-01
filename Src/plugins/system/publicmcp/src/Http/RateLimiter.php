@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Http;
 /**
  * Fixed-window rate limiter per IP address. Storage is injected so it stays free of Joomla.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class RateLimiter
 {
@@ -34,7 +34,7 @@ final class RateLimiter
 	 * @param   callable  $store      Receives a key and an array to store.
 	 * @param   int       $perMinute  Allowed requests per IP per minute; 0 or less disables the limit.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(callable $load, callable $store, private readonly int $perMinute)
 	{
@@ -51,7 +51,7 @@ final class RateLimiter
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function allow(string $ip, int $now, int $cost = 1): bool
 	{
@@ -91,7 +91,7 @@ final class RateLimiter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function bucketOf(string $ip): string
 	{

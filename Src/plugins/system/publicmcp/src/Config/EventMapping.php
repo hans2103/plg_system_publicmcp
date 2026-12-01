@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Config;
 /**
  * How an events collection maps article data to agenda data.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class EventMapping
 {
@@ -30,7 +30,7 @@ final class EventMapping
 	 * @param   string|null   $endTimeField    Custom field with the end time (text), or null.
 	 * @param   list<string>  $locationFields  Custom fields that hold the location.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		public readonly string $startSource,

@@ -21,7 +21,7 @@ namespace HKweb\Plugin\System\PublicMcp\Cache;
  * plg_system_publicmcp in production) so this class has no Joomla dependency. Storage failures fail
  * open: the value is produced again and the error is reported.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ResponseCache
 {
@@ -47,7 +47,7 @@ final class ResponseCache
 	 * @param   int            $minutes  Lifetime; 0 or less turns caching off.
 	 * @param   callable|null  $onError  Told about a storage failure.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(callable $load, callable $store, callable $clean, private readonly int $minutes, ?callable $onError = null)
 	{
@@ -71,7 +71,7 @@ final class ResponseCache
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function key(string $method, array $arguments, string $siteRoot, string $language): string
 	{
@@ -90,7 +90,7 @@ final class ResponseCache
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function remember(string $key, callable $produce): string
 	{
@@ -124,7 +124,7 @@ final class ResponseCache
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function clear(): void
 	{
@@ -142,7 +142,7 @@ final class ResponseCache
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function report(\Throwable $e): void
 	{

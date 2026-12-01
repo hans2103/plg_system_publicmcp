@@ -25,7 +25,7 @@ namespace HKweb\Plugin\System\PublicMcp\Content;
  * `server_utc` stores UTC as well. Any other field (a text field holding `2026-02-14`) is read as the
  * local date it says.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class FieldFormat
 {
@@ -40,7 +40,7 @@ final class FieldFormat
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function storesUtc(string $type, array $fieldparams): bool
 	{
@@ -64,7 +64,7 @@ final class FieldFormat
 	 *
 	 * @return  string|null  YYYY-MM-DD
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function localDate(?string $value, bool $utc, \DateTimeZone $tz): ?string
 	{
@@ -84,7 +84,7 @@ final class FieldFormat
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function localDateTime(?string $value, bool $utc, \DateTimeZone $tz, bool $withTime): ?string
 	{
@@ -104,7 +104,7 @@ final class FieldFormat
 	 *
 	 * @return  \DateTimeImmutable|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function moment(?string $value, bool $utc, \DateTimeZone $tz): ?\DateTimeImmutable
 	{

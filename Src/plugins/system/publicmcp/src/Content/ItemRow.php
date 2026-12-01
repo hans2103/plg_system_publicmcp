@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Content;
 /**
  * One guest-visible article as read from the database (raw, nothing rendered).
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ItemRow
 {
@@ -45,7 +45,7 @@ final class ItemRow
 	 *                                                               type and decoded fieldparams, for the
 	 *                                                               fields in $fieldValues.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		public readonly int $id,

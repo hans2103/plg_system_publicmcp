@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * A user-facing tool failure. Becomes a tool result with isError, not a JSON-RPC error.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ToolException extends \RuntimeException
 {

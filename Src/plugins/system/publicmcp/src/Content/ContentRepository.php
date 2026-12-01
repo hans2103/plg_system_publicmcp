@@ -34,21 +34,21 @@ use Joomla\Database\ParameterType;
  * item's category (or an ancestor, or all). All values are bound parameters; the search term is the only
  * quoted literal (LIKE pattern with %, _ and \ escaped).
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ContentRepository implements ContentSource
 {
 	/**
 	 * Longest search term, in characters.
 	 *
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.49.1
 	 */
 	public const MAX_QUERY_LENGTH = 200;
 
 	/**
 	 * Hard upper bound on a page size; larger limits are clamped to it.
 	 *
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.49.1
 	 */
 	public const MAX_LIMIT = 100;
 
@@ -57,20 +57,20 @@ final class ContentRepository implements ContentSource
 	/**
 	 * A plain local date at the start of a field value (`YYYY-MM-DD`).
 	 *
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.49.1
 	 */
 	private const DATE_REGEXP = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 	/**
 	 * A UTC field value (calendar field): a date, optionally with a time (first 19 characters).
 	 *
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.49.1
 	 */
 	private const DATETIME_REGEXP = '^[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2}:[0-9]{2})?$';
 
 	/**
 	 * @var list<int>
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.49.1
 	 */
 	private readonly array $levels;
 
@@ -83,7 +83,7 @@ final class ContentRepository implements ContentSource
 	 * @param   \DateTimeZone       $siteTz           Site timezone; agenda dates are local dates in it.
 	 * @param   \DateTimeImmutable  $now              The current moment.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly DatabaseInterface $db,
@@ -113,7 +113,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  Page
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function latest(Collection $c, ?string $fromDate, ?string $toDate, int $limit, int $offset): Page
 	{
@@ -156,7 +156,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @throws  \InvalidArgumentException  Not an events collection, a bad date, or an unknown tag.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function upcoming(Collection $c, string $fromDate, ?string $toDate, array $tagAliases, int $limit, int $offset): Page
 	{
@@ -221,7 +221,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @throws  \InvalidArgumentException  Empty or too long search term.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function search(array $collections, string $query, int $limit, int $offset): Page
 	{
@@ -269,7 +269,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function jsonForms(string $term): array
 	{
@@ -298,7 +298,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  ItemRow|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function find(array $collections, int $id): ?ItemRow
 	{
@@ -322,7 +322,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<array{alias: string, title: string, tags: list<array{alias: string, title: string}>}>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function tagGroups(Collection $c): array
 	{
@@ -368,7 +368,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array<string, string>  name => label
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function fieldLabels(array $names): array
 	{
@@ -395,7 +395,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  DatabaseQuery
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function baseQuery(array $collections): DatabaseQuery
 	{
@@ -420,7 +420,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function visibility(DatabaseQuery $query): void
 	{
@@ -459,7 +459,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function membership(DatabaseQuery $query, array $collections): string
 	{
@@ -487,7 +487,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array{0: list<int>, 1: list<int>}  [exact ids, ids including subcategories]
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function categoryIds(array $collections): array
 	{
@@ -517,7 +517,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array{0: \Closure(): string, 1: bool}|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function startExpression(DatabaseQuery $query, EventMapping $mapping): ?array
 	{
@@ -560,7 +560,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function endDateOnOrAfter(DatabaseQuery $query, array $kinds, \DateTimeImmutable $from): string
 	{
@@ -597,7 +597,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function dateValue(DatabaseQuery $query, string $column, bool $utc): string
 	{
@@ -622,7 +622,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function validDate(DatabaseQuery $query, string $column, bool $utc): string
 	{
@@ -640,7 +640,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function datePart(string $column): string
 	{
@@ -657,7 +657,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fieldAssigned(string $fieldId, string $catAlias): string
 	{
@@ -681,7 +681,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array<int, bool>  id => stores UTC
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fieldKinds(array $names): array
 	{
@@ -708,7 +708,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function params(mixed $json): array
 	{
@@ -725,7 +725,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  DatabaseQuery
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fieldQuery(array $names): DatabaseQuery
 	{
@@ -758,7 +758,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @throws  \InvalidArgumentException  An alias that is not a published, accessible child of one of the groups.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function resolveTagGroups(Collection $c, array $aliases): array
 	{
@@ -810,7 +810,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  Page
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function page(DatabaseQuery $query, array $collections, int $limit, int $offset): Page
 	{
@@ -839,7 +839,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<ItemRow>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function hydrate(array $rows, array $collections): array
 	{
@@ -903,7 +903,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array<int, array{0: int, 1: int}>  category id => [lft, rgt]
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function categoryRanges(array $collections): array
 	{
@@ -935,7 +935,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<Collection>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function collectionsOf(object $row, array $collections, array $ranges): array
 	{
@@ -966,7 +966,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fieldNames(Collection $c): array
 	{
@@ -993,7 +993,7 @@ final class ContentRepository implements ContentSource
 	 * @return  array{0: array<int, array<string, string|list<string>>>, 1: array<string, array{type: string, params: array<string, mixed>}>}
 	 *          [item id => name => value(s), name => type and fieldparams]
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function fieldValues(array $ids, array $names): array
 	{
@@ -1040,7 +1040,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  array<int, list<array{id: int, alias: string, title: string, parent_id: int}>>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function tags(array $ids): array
 	{
@@ -1079,7 +1079,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @throws  \InvalidArgumentException  Invalid date, or $toDate before $fromDate.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function window(?string $fromDate, ?string $toDate): array
 	{
@@ -1102,7 +1102,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @throws  \InvalidArgumentException  Not a valid date.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function localMidnight(string $date): \DateTimeImmutable
 	{
@@ -1120,7 +1120,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function utc(\DateTimeImmutable $moment): string
 	{
@@ -1136,7 +1136,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function param(DatabaseQuery $query, mixed $value, string $type = ParameterType::STRING): string
 	{

@@ -22,7 +22,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 /**
  * list_items: upcoming events (from/to, tags) or the newest articles (from/to on the publication date).
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ListItemsTool extends AbstractTool
 {
@@ -32,7 +32,7 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string
 	{
@@ -42,7 +42,7 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
@@ -55,7 +55,7 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array
 	{
@@ -82,7 +82,7 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function run(array $arguments): ToolResult
 	{
@@ -139,7 +139,7 @@ final class ListItemsTool extends AbstractTool
 	 *
 	 * @throws  ToolException  Not a list of strings, or too many.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function tags(mixed $value): array
 	{
