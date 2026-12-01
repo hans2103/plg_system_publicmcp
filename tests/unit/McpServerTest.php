@@ -75,7 +75,7 @@ check('jsonrpc version', $r['jsonrpc'], '2.0');
 
 $r = $send(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'initialize', 'params' => ['protocolVersion' => '1999-01-01']]);
 check('unknown client version falls back to newest', $r['result']['protocolVersion'], '2025-11-25');
-check('supported versions list', McpServer::SUPPORTED_VERSIONS, ['2025-11-25', '2025-06-18', '2025-03-26']);
+check('supported versions list', McpServer::SUPPORTED_VERSIONS, ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']);
 
 echo "notifications and ping\n";
 check('notification returns null', $server->handle('{"jsonrpc":"2.0","method":"notifications/initialized"}'), null);

@@ -70,14 +70,21 @@ final class JsonRpc
 	 * @param   int|string|null  $id       The request id, null when unknown.
 	 * @param   int              $code     The JSON-RPC error code.
 	 * @param   string           $message  A short, safe message.
+	 * @param   mixed            $data     Optional error data; omitted when null.
 	 *
 	 * @return  array<string, mixed>
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	public static function error(int|string|null $id, int $code, string $message): array
+	public static function error(int|string|null $id, int $code, string $message, mixed $data = null): array
 	{
-		return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => $code, 'message' => $message]];
+		$error = ['code' => $code, 'message' => $message];
+
+		if ($data !== null) {
+			$error['data'] = $data;
+		}
+
+		return ['jsonrpc' => '2.0', 'id' => $id, 'error' => $error];
 	}
 
 	/**
