@@ -11,6 +11,20 @@
 	<description>PLG_SYSTEM_PUBLICMCP_XML_DESCRIPTION</description>
 	<namespace path="src">HKweb\Plugin\System\PublicMcp</namespace>
 
+	<config>
+		<fields name="params">
+			<fieldset name="basic">
+				<field name="server_name" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_NAME_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_NAME_DESC" default="" />
+				<field name="server_description" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_DESCRIPTION_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_DESCRIPTION_DESC" rows="4" default="" />
+				<field name="max_results" type="number" label="PLG_SYSTEM_PUBLICMCP_FIELD_MAX_RESULTS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_MAX_RESULTS_DESC" default="20" min="1" max="100" filter="integer" />
+				<field name="cache_minutes" type="number" label="PLG_SYSTEM_PUBLICMCP_FIELD_CACHE_MINUTES_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_CACHE_MINUTES_DESC" default="5" min="0" max="1440" filter="integer" />
+				<field name="rate_limit_per_minute" type="number" label="PLG_SYSTEM_PUBLICMCP_FIELD_RATE_LIMIT_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_RATE_LIMIT_DESC" default="60" min="0" max="10000" filter="integer" />
+				<field name="client_ip_header" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_DESC" default="" hint="CF-Connecting-IP" />
+				<field name="allowed_origins" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_DESC" rows="3" default="" />
+			</fieldset>
+		</fields>
+	</config>
+
 	<files>
 		<folder plugin="publicmcp">services</folder>
 		<folder>src</folder>

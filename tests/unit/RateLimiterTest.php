@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Per-IP rate limiter (fixed one-minute window).
+ * Run: php tests/unit/RateLimiterTest.php
+ */
+
+require __DIR__ . '/../bootstrap.php';
+
+use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
+
+$store = [];
+$make  = static function (int $perMinute) use (&$store): RateLimiter {
+	$store = [];
+
+	return new RateLimiter(
+		static function (string $key) use (&$store): ?array {
+			return $store[$key] ?? null;
+		},
+		static function (string $key, array $value) use (&$store): void {
+			$store[$key] = $value;
+		},
+		$perMinute
+	);
+};
+
+$limiter = $make(2);
+check('first call allowed', $limiter->allow('1.2.3.4', 1000), true);
+check('second call allowed', $limiter->allow('1.2.3.4', 1000), true);
+check('third call refused', $limiter->allow('1.2.3.4', 1000), false);
+check('fourth call still refused', $limiter->allow('1.2.3.4', 1010), false);
+check('another IP is counted separately', $limiter->allow('5.6.7.8', 1000), true);
+check('allowed again 61 seconds later', $limiter->allow('1.2.3.4', 1061), true);
+
+$limiter = $make(1);
+check('limit 1: first', $limiter->allow('9.9.9.9', 5000), true);
+check('limit 1: second refused', $limiter->allow('9.9.9.9', 5001), false);
+check('the key does not contain the raw IP', array_filter(array_keys($store), static fn (string $k): bool => str_contains($k, '9.9.9.9')), []);
+
+$limiter = new RateLimiter(static fn (string $key): ?array => ['junk' => true], static function (): void {
+}, 3);
+check('a corrupt stored value counts as empty', $limiter->allow('1.1.1.1', 100), true);
+
+$limiter = $make(0);
+check('limit 0 disables the limiter', $limiter->allow('1.1.1.1', 100), true);
+
+finish('RateLimiterTest');

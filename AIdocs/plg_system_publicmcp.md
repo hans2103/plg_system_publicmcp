@@ -1,13 +1,14 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: HTTP transport and `/mcp` route with per-IP rate limit; plugin params added (issue #000)
 - 2026-12-01: Protocol core is dual-era: MCP 2026-07-28 (stateless, `server/discover`) next to legacy `initialize` (issue #000)
 - 2026-12-01: Protocol/ added: JSON-RPC and MCP core without Joomla (issue #000)
 - 2026-12-01: install script no longer auto-enables the plugin (issue #000)
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: 3613056
+Verified against: 592b0d5
 Covers:
 - package.xml
 - package_script.php
@@ -23,7 +24,7 @@ Covers:
 
 - `package.xml` has no `<updateservers>` yet; the final name and license are decided at publication.
 - `package_script.php` checks PHP 8.1.0 and Joomla 5.3.3; it does not enable the plugin (the admin enables it after configuring).
-- `Extension\PublicMcp` subscribes to `onAfterInitialise` and does nothing yet.
+- `Extension\PublicMcp` subscribes to `onAfterInitialise` and serves `/mcp` (see HTTP below).
 - `league/html-to-markdown` is bundled in `vendor/` for later use.
 
 ## Protocol core (`src/Protocol/`)
@@ -34,3 +35,11 @@ Covers:
 - Era per message (`eraOf()`): modern when `params._meta["io.modelcontextprotocol/protocolVersion"]` exists, else legacy. Modern serves `server/discover`, `tools/list`, `tools/call` with `resultType: complete` (no `initialize`: `-32601`; unsupported version `-32022` with `data.supported/requested`; batch element `-32600`). `handleMessage()`, `eraOf()` and `modernVersionOf()` take the `\stdClass` that `JsonRpc::parse` yields (no array form); header validation belongs to the transport.
 - A present `id` that is not int/string gives `-32600`; duplicate tool names throw `InvalidArgumentException`. Capabilities: `tools` with `listChanged: false`.
 - A tool throws `ToolException` for a user-facing error (result with `isError: true`, no JSON-RPC error). Any other `Throwable` gives `-32603` without the exception text.
+
+## HTTP (`src/Http/`)
+
+- `Transport` and `RateLimiter` are Joomla-free (`tests/unit/TransportTest.php`, `RateLimiterTest.php`); only `Extension\PublicMcp` touches Joomla.
+- `PublicMcp::isMcpPath()` matches exactly `{base}/mcp` (also `{base}/index.php/mcp`, trailing slash allowed). `onAfterInitialise` runs on the site client only, counts every request to the path, then answers and closes the app (`Set-Cookie` of the Joomla session is removed).
+- Order in `Transport::handle`: Origin (foreign/`null` -> 403; absent, site origin or `allowed_origins` pass), OPTIONS -> 204 `Allow: POST, OPTIONS`, other non-POST -> 405 `Allow: POST`, body over 64 KiB -> 413, then era. Legacy and batches go through `McpServer::handle()` (200 for JSON-RPC errors, 202 for notifications). Modern: version (-32022, 400), then `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` for `tools/call` (`=?base64?..?=` decoded) (-32020, 400); dispatch via `handleMessage()`; -32601 -> 404, -32600 -> 400. `Mcp-Session-Id`/`Last-Event-ID` are ignored; no session id is ever sent.
+- Rate limit: fixed one-minute window per IP in Joomla cache group `plg_system_publicmcp_rate` (caching forced on); over the limit -> 429, `Retry-After: 60`, error `-32000`. IP from param `client_ip_header` (valid IP only) else `REMOTE_ADDR`. Params: `server_name`, `server_description`, `max_results` (20), `cache_minutes` (5), `rate_limit_per_minute` (60), `client_ip_header`, `allowed_origins`.
+- Until the tools exist the server lists none.
