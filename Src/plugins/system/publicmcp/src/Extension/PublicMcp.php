@@ -18,19 +18,26 @@ namespace HKweb\Plugin\System\PublicMcp\Extension;
 
 use HKweb\Plugin\System\PublicMcp\Config\Collection;
 use HKweb\Plugin\System\PublicMcp\Config\CollectionConfig;
+use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
+use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
 use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
 use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
 use HKweb\Plugin\System\PublicMcp\Http\Transport;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use Joomla\CMS\Cache\CacheControllerFactoryInterface;
+use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Event\Dispatcher;
+use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
+use Joomla\Registry\Registry;
 
 /**
  * Public MCP: a public, read-only MCP endpoint for Joomla content.
@@ -167,6 +174,75 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 		}
 
 		return $this->collections;
+	}
+
+	/** Name of the event a site listens to for supplying the HTML of an article. */
+	public const PREPARE_EVENT = 'onPublicMcpPrepareArticleText';
+
+	/**
+	 * Builds the renderer that turns article text into Markdown (used by the tools).
+	 *
+	 * @return  TextRenderer
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function textRenderer(): TextRenderer
+	{
+		$allowed = self::parsePluginNames((string) $this->params->get('allowed_content_plugins', ''));
+
+		return new TextRenderer(
+			function (ItemRow $row): ?string {
+				$event = new Event(self::PREPARE_EVENT, ['article' => $row, 'html' => null]);
+				$this->getDispatcher()->dispatch(self::PREPARE_EVENT, $event);
+				$html = $event->getArgument('html');
+
+				return \is_string($html) ? $html : null;
+			},
+			static function (string $html, ItemRow $row) use ($allowed): string {
+				// A private dispatcher: only the allowlisted plugins listen, whatever else is loaded.
+				$dispatcher = new Dispatcher();
+
+				foreach ($allowed as $name) {
+					PluginHelper::importPlugin('content', $name, true, $dispatcher);
+				}
+
+				$article = (object) [
+					'id'        => $row->id,
+					'title'     => $row->title,
+					'alias'     => $row->alias,
+					'catid'     => $row->catid,
+					'text'      => $html,
+					'introtext' => $html,
+				];
+
+				$dispatcher->dispatch('onContentPrepare', new ContentPrepareEvent('onContentPrepare', [
+					'context' => 'com_content.article',
+					'subject' => $article,
+					'params'  => new Registry(),
+					'page'    => 0,
+				]));
+
+				return (string) $article->text;
+			},
+			$allowed !== []
+		);
+	}
+
+	/**
+	 * Parses the allowlist of content plugin element names (one per line or comma separated); anything that
+	 * is not a plain element name is ignored.
+	 *
+	 * @param   string  $raw  The parameter value.
+	 *
+	 * @return  list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function parsePluginNames(string $raw): array
+	{
+		$names = preg_split('/[\s,]+/', strtolower($raw), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+		return array_values(array_unique(array_filter($names, static fn (string $n): bool => preg_match('/^[a-z0-9_]{1,64}$/', $n) === 1)));
 	}
 
 	/**

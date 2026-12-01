@@ -8,6 +8,21 @@ A public, read-only [MCP](https://modelcontextprotocol.io) endpoint for Joomla c
 
 Status: scaffold. The endpoint itself is not built yet.
 
+## Article text
+
+Article text is read raw and converted to Markdown. Content plugins do **not** run by default, and plugin tags such as `{loadposition x}` or `{field 12}` are removed, so a plugin cannot add fields or modules that a collection did not release. Element names of content plugins that may run anyway go in the `allowed_content_plugins` setting (default empty). HTML comments and `script`, `style`, `iframe` and `form` content are dropped, and links or images with a scheme other than http(s), mailto or tel lose their target.
+
+### Event `onPublicMcpPrepareArticleText`
+
+A site can supply the HTML of an article itself (for example when the intro text is not plain HTML). The plugin dispatches a generic `Joomla\Event\Event` with these arguments:
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `article` | `HKweb\Plugin\System\PublicMcp\Content\ItemRow` | The article, raw from the database (`introtext`, `fulltext`, `fieldValues`, ...). |
+| `html` | `null` | A listener sets this (`$event->setArgument('html', $html)`) to the **raw HTML** of the article text. |
+
+When no listener sets a string, `introtext` followed by `fulltext` is used. Whatever the listener returns goes through the same steps as the default text: plugin tags removed, optional allowlisted content plugins, sanitising, Markdown.
+
 Requirements: Joomla 5.3.3+ (Joomla 6 ready), PHP 8.1+.
 
 License: GNU General Public License version 2 or later.

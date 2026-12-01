@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: `Content/TextRenderer` (article text to Markdown, event `onPublicMcpPrepareArticleText`, opt-in content plugins via `allowed_content_plugins`) and `PublicMcp::textRenderer()` (issue #000)
 - 2026-12-01: unusable `field:` start: no `created` fallback in EventDates (null start), excluded in `upcoming()` (issue #000)
 - 2026-12-01: `Content/EventDates` added: local dates, raw times and "when" line of an agenda item (issue #000)
 - 2026-12-01: content query follows core field rules (field group published/accessible, `#__fields_categories` assignment), fails closed on a category outside the nested set, needs a start in `upcoming()`, clamps the page size to 100 (issue #000)
@@ -15,7 +16,7 @@
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: 1398ae0
+Verified against: 2f208ab
 Covers:
 - package.xml
 - package_script.php
@@ -73,3 +74,10 @@ Covers:
 - Field-value joins compare `fv.item_id` (varchar) with `a.id` without a cast length: `CAST(… AS CHAR(n))` clashed with the column collation on MariaDB (`Illegal mix of collations`).
 - Integration tests: `bash tests/integration/run.sh` stages `tests/integration/` and the plugin `src/` in `<ddev project>/publicmcp-tests/` (outside the docroot, removed afterwards) and runs each `*Test.php` with `ddev exec`. Site: `PUBLICMCP_JOOMLA_DIR`, default the `oeteldonk-cr` copy. `Fixture` inserts only `publicmcp-fixture-*` rows (categories/tags above the current max `rgt`, so existing rows never move) and deletes exactly those in `finally`.
 - `EventDates::from(ItemRow, EventMapping, tz, locale)` (Joomla-free, `tests/unit/EventDatesTest.php`) returns `start_date`, `end_date`, `start_time`, `end_time`, `when`, `location`. Start like the repository: `created`/`publish_up` UTC to the local date; `field:<name>` first 10 chars, taken as local. A field start that is no real date (blank, missing, `0000-00-00`, `2026-02-30`) gives `start_date` null (`?string`), `end_date` null and `when` `''`: no invented date; `upcoming()` excludes it too (the start expression yields NULL unless the value matches the date pattern and is > `0000-00-00`). An unknown start source throws `InvalidArgumentException`. End date: only a real date >= start, else null. Times are raw trimmed text, never parsed, inserted literally in `when` (`za 14 februari 2026, 20:00–23:00`; multi-day `vr 13 – zo 15 februari 2026`; an end time without start time is left out). Date names via `IntlDateFormatter` (weekday dot stripped), else English via `DateTimeImmutable::format`. Location: non-empty location fields, deduped, joined with `, `.
+
+## Article text (`src/Content/TextRenderer.php`)
+
+- Joomla-free (callables injected), unit-tested in `tests/unit/TextRendererTest.php`. `markdown(ItemRow)` order: (1) the prepare callable (HTML a listener set, or null) else `introtext . fulltext`; (2) plugin tags `/\{[a-z][^{}\n]{0,200}\}/i` removed (also from listener HTML); (3) only when `$hasAllowedPlugins`, the content-plugin runner; (4) `sanitise()`: DOM pass that drops HTML comments and the `href`/`src` of links/images whose scheme (after removing whitespace/control chars) is not http, https, mailto or tel (relative stays); (5) `league/html-to-markdown` with agentready's options except `remove_nodes = script style iframe form`, plus `TableConverter`, then a small tidy.
+- `summary(ItemRow, int $maxChars = 300)`: the Markdown with its syntax stripped, whitespace collapsed, cut on a word boundary plus `…` (so at most `$maxChars + 1` characters).
+- Wiring in `PublicMcp::textRenderer()` (called by the tools): the prepare callable dispatches a generic `Joomla\Event\Event` `onPublicMcpPrepareArticleText` (`article` = ItemRow, `html` = null; a listener sets `html`) on the plugin's dispatcher. The runner uses a private `Joomla\Event\Dispatcher`, imports only the allowlisted content plugins into it (`PluginHelper::importPlugin('content', $name, true, $dispatcher)`) and dispatches `onContentPrepare` (context `com_content.article`). Param `allowed_content_plugins` (textarea, default empty) via `PublicMcp::parsePluginNames()` (names `[a-z0-9_]{1,64}`, split on whitespace/commas). Event contract: README.
+- The runner is not unit-tested (needs Joomla); verify in ddev once Task 8 calls it.
