@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: `Content/EventDates` added: local dates, raw times and "when" line of an agenda item (issue #000)
 - 2026-12-01: content query follows core field rules (field group published/accessible, `#__fields_categories` assignment), fails closed on a category outside the nested set, needs a start in `upcoming()`, clamps the page size to 100 (issue #000)
 - 2026-12-01: `Content/` added: `ContentRepository` (guest-visible content query), `ItemRow`, `Page`; integration tests in `tests/integration/` (issue #000)
 - 2026-12-01: invalid collections block saving (`onExtensionBeforeSave`), blank rows are skipped, `collections()` memoised and logs the reason (issue #000)
@@ -13,7 +14,7 @@
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: f538bb2
+Verified against: 1398ae0
 Covers:
 - package.xml
 - package_script.php
@@ -70,3 +71,4 @@ Covers:
 - `ItemRow::$fieldValues`: only such `com_content.article` fields named in `exposedFields` or the event mapping of the collections the item is in (a list when a field has several values). `$tags`: published, guest-accessible tags (`#__contentitem_tag_map`, type `com_content.article`). `$collections`: names of the requested collections the item is in (extra to the plan, for `get_item`).
 - Field-value joins compare `fv.item_id` (varchar) with `a.id` without a cast length: `CAST(… AS CHAR(n))` clashed with the column collation on MariaDB (`Illegal mix of collations`).
 - Integration tests: `bash tests/integration/run.sh` stages `tests/integration/` and the plugin `src/` in `<ddev project>/publicmcp-tests/` (outside the docroot, removed afterwards) and runs each `*Test.php` with `ddev exec`. Site: `PUBLICMCP_JOOMLA_DIR`, default the `oeteldonk-cr` copy. `Fixture` inserts only `publicmcp-fixture-*` rows (categories/tags above the current max `rgt`, so existing rows never move) and deletes exactly those in `finally`.
+- `EventDates::from(ItemRow, EventMapping, tz, locale)` (Joomla-free, `tests/unit/EventDatesTest.php`) returns `start_date`, `end_date`, `start_time`, `end_time`, `when`, `location`. Start like the repository: `created`/`publish_up` UTC to the local date; `field:<name>` first 10 chars, taken as local. A field start that is no real date (blank, `0000-00-00`, `2026-02-30`) falls back to `created` (the query never lists such an item). End date: only a real date >= start, else null. Times are raw trimmed text, never parsed, inserted literally in `when` (`za 14 februari 2026, 20:00–23:00`; multi-day `vr 13 – zo 15 februari 2026`; an end time without start time is left out). Date names via `IntlDateFormatter` (weekday dot stripped), else English via `DateTimeImmutable::format`. Location: non-empty location fields, deduped, joined with `, `.

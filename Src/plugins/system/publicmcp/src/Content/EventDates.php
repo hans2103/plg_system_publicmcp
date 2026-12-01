@@ -1,0 +1,260 @@
+<?php
+
+/**
+ * @package     Public MCP
+ * @subpackage  plg_system_publicmcp
+ *
+ * @copyright   (C) 2026 Hans Kuijpers <https://hkweb.nl>
+ * @license     GNU General Public License version 2 or later; see LICENSE.txt
+ */
+
+declare(strict_types=1);
+
+namespace HKweb\Plugin\System\PublicMcp\Content;
+
+use HKweb\Plugin\System\PublicMcp\Config\EventMapping;
+
+// phpcs:disable PSR1.Files.SideEffects
+\defined('_JEXEC') or die;
+// phpcs:enable PSR1.Files.SideEffects
+
+/**
+ * Turns a stored agenda item into local dates, raw time text, a readable "when" line and a location.
+ *
+ * Joomla-free. Dates are local dates (`YYYY-MM-DD`) in the site timezone. Times are never parsed:
+ * the raw field text is passed on and inserted literally into the "when" line.
+ *
+ * @since  __DEPLOY_VERSION__
+ */
+final class EventDates
+{
+	/**
+	 * Builds the agenda data of one item.
+	 *
+	 * Start date, like ContentRepository: `created` / `publish_up` are UTC and become the local date; a
+	 * `field:<name>` value is already a local date, of which the first 10 characters count. Unlike the
+	 * query (which then leaves the item out of `upcoming()`), a field start that is missing, blank,
+	 * `0000-00-00` or not a real date falls back to `created`, so `start_date` is always a date.
+	 *
+	 * End date: only a real date on or after the start; anything else (empty, `0000-00-00`, garbage,
+	 * before the start) is null.
+	 *
+	 * @param   ItemRow        $row     The item.
+	 * @param   EventMapping   $m       The event mapping of its collection.
+	 * @param   \DateTimeZone  $tz      Site timezone.
+	 * @param   string         $locale  Locale for the date names, e.g. `nl_NL`.
+	 *
+	 * @return  array{start_date: string, end_date: ?string, start_time: ?string, end_time: ?string, when: string, location: ?string}
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function from(ItemRow $row, EventMapping $m, \DateTimeZone $tz, string $locale): array
+	{
+		$start = self::startDate($row, $m, $tz);
+		$end   = self::endDate($row, $m, $start);
+		$sTime = self::text($row, $m->startTimeField);
+		$eTime = self::text($row, $m->endTimeField);
+
+		return [
+			'start_date' => $start,
+			'end_date'   => $end,
+			'start_time' => $sTime,
+			'end_time'   => $eTime,
+			'when'       => self::when($start, $end, $sTime, $eTime, $tz, $locale),
+			'location'   => self::location($row, $m),
+		];
+	}
+
+	/**
+	 * @param   ItemRow        $row  The item.
+	 * @param   EventMapping   $m    The mapping.
+	 * @param   \DateTimeZone  $tz   Site timezone.
+	 *
+	 * @return  string  Local date.
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function startDate(ItemRow $row, EventMapping $m, \DateTimeZone $tz): string
+	{
+		if (str_starts_with($m->startSource, 'field:')) {
+			$date = self::localDate(self::first($row->fieldValues[substr($m->startSource, 6)] ?? null));
+
+			if ($date !== null) {
+				return $date;
+			}
+		}
+
+		$utc = $m->startSource === 'publish_up' && $row->publishUp !== null && $row->publishUp !== '' ? $row->publishUp : $row->created;
+
+		return (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d');
+	}
+
+	/**
+	 * @param   ItemRow       $row    The item.
+	 * @param   EventMapping  $m      The mapping.
+	 * @param   string        $start  Local start date.
+	 *
+	 * @return  string|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function endDate(ItemRow $row, EventMapping $m, string $start): ?string
+	{
+		if ($m->endDateField === null) {
+			return null;
+		}
+
+		$end = self::localDate(self::first($row->fieldValues[$m->endDateField] ?? null));
+
+		return $end !== null && $end >= $start ? $end : null;
+	}
+
+	/**
+	 * The first 10 characters of a value when they are a real local date (rejects 0000-00-00, 2026-02-30).
+	 *
+	 * @param   string|null  $value  Raw value.
+	 *
+	 * @return  string|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function localDate(?string $value): ?string
+	{
+		if ($value === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $value, $p)) {
+			return null;
+		}
+
+		if (!checkdate((int) $p[2], (int) $p[3], (int) $p[1]) || (int) $p[1] < 1) {
+			return null;
+		}
+
+		return substr($value, 0, 10);
+	}
+
+	/**
+	 * @param   string|list<string>|null  $value  A field value.
+	 *
+	 * @return  string|null  The first value, or null.
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function first(string|array|null $value): ?string
+	{
+		return \is_array($value) ? ($value[0] ?? null) : $value;
+	}
+
+	/**
+	 * Raw text of a field, trimmed; null when absent or blank.
+	 *
+	 * @param   ItemRow      $row    The item.
+	 * @param   string|null  $field  Field name.
+	 *
+	 * @return  string|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function text(ItemRow $row, ?string $field): ?string
+	{
+		if ($field === null) {
+			return null;
+		}
+
+		$text = trim((string) self::first($row->fieldValues[$field] ?? null));
+
+		return $text === '' ? null : $text;
+	}
+
+	/**
+	 * Non-empty location fields, joined with ', ', without duplicates.
+	 *
+	 * @param   ItemRow       $row  The item.
+	 * @param   EventMapping  $m    The mapping.
+	 *
+	 * @return  string|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function location(ItemRow $row, EventMapping $m): ?string
+	{
+		$parts = [];
+
+		foreach ($m->locationFields as $name) {
+			$value = $row->fieldValues[$name] ?? null;
+
+			foreach (\is_array($value) ? $value : [$value] as $part) {
+				$part = trim((string) $part);
+
+				if ($part !== '' && !\in_array($part, $parts, true)) {
+					$parts[] = $part;
+				}
+			}
+		}
+
+		return $parts === [] ? null : implode(', ', $parts);
+	}
+
+	/**
+	 * The readable line, e.g. `za 14 februari 2026, 20:00–23:00` or `vr 13 – zo 15 februari 2026`.
+	 * Times are inserted literally; an end time without a start time is left out.
+	 *
+	 * @param   string         $start  Local start date.
+	 * @param   string|null    $end    Local end date.
+	 * @param   string|null    $sTime  Raw start time.
+	 * @param   string|null    $eTime  Raw end time.
+	 * @param   \DateTimeZone  $tz     Site timezone.
+	 * @param   string         $locale Locale.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function when(string $start, ?string $end, ?string $sTime, ?string $eTime, \DateTimeZone $tz, string $locale): string
+	{
+		$from = new \DateTimeImmutable($start . ' 00:00:00', $tz);
+		$to   = $end !== null && $end !== $start ? new \DateTimeImmutable($end . ' 00:00:00', $tz) : null;
+
+		if ($to === null) {
+			$line = self::format($from, 'EEE d MMMM y', 'D j F Y', $tz, $locale);
+		} elseif ($from->format('Y-m') === $to->format('Y-m')) {
+			$line = self::format($from, 'EEE d', 'D j', $tz, $locale) . ' – ' . self::format($to, 'EEE d MMMM y', 'D j F Y', $tz, $locale);
+		} elseif ($from->format('Y') === $to->format('Y')) {
+			$line = self::format($from, 'EEE d MMMM', 'D j F', $tz, $locale) . ' – ' . self::format($to, 'EEE d MMMM y', 'D j F Y', $tz, $locale);
+		} else {
+			$line = self::format($from, 'EEE d MMMM y', 'D j F Y', $tz, $locale) . ' – ' . self::format($to, 'EEE d MMMM y', 'D j F Y', $tz, $locale);
+		}
+
+		if ($sTime !== null) {
+			$line .= ', ' . $sTime . ($eTime !== null ? '–' . $eTime : '');
+		}
+
+		return $line;
+	}
+
+	/**
+	 * One date part via intl (locale names), else English via DateTimeImmutable::format. A trailing
+	 * dot on the abbreviated weekday (some ICU versions) is removed.
+	 *
+	 * @param   \DateTimeImmutable  $date     Date at local midnight.
+	 * @param   string              $icu      ICU pattern.
+	 * @param   string              $php      PHP date() pattern with the same parts.
+	 * @param   \DateTimeZone       $tz       Site timezone.
+	 * @param   string              $locale   Locale.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function format(\DateTimeImmutable $date, string $icu, string $php, \DateTimeZone $tz, string $locale): string
+	{
+		if (class_exists(\IntlDateFormatter::class)) {
+			$formatter = new \IntlDateFormatter($locale, \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, $tz, \IntlDateFormatter::GREGORIAN, $icu);
+			$text      = $formatter->format($date);
+
+			if (\is_string($text) && $text !== '') {
+				return (string) preg_replace('/^(\p{L}+)\./u', '$1', $text);
+			}
+		}
+
+		return $date->format($php);
+	}
+}
