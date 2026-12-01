@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Content;
 /**
  * One page of results.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class Page
 {
@@ -27,7 +27,7 @@ final class Page
 	 * @param   list<ItemRow>  $items       The items on this page.
 	 * @param   string|null    $nextCursor  base64 of the next offset, or null on the last page.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		public readonly array $items,

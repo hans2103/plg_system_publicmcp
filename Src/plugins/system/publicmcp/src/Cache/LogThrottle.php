@@ -21,7 +21,7 @@ namespace HKweb\Plugin\System\PublicMcp\Cache;
  * (an invalid configuration, a broken cache) must not flood the log. The marker storage is injected
  * (a Joomla cache group whose lifetime is the period); when it fails the message is logged anyway.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class LogThrottle
 {
@@ -35,7 +35,7 @@ final class LogThrottle
 	 * @param   callable  $seen  fn(string $key): bool, whether a marker for the key exists.
 	 * @param   callable  $mark  fn(string $key): void, stores a marker that expires after the period.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(callable $seen, callable $mark)
 	{
@@ -53,7 +53,7 @@ final class LogThrottle
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function keyFor(string $what, \Throwable $e): string
 	{
@@ -67,7 +67,7 @@ final class LogThrottle
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function allow(string $key): bool
 	{

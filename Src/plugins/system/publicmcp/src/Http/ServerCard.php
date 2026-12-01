@@ -24,7 +24,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
  * streamable-http remote. Tools and capabilities are left out on purpose, clients discover them
  * after connecting. No Joomla dependency.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ServerCard
 {
@@ -55,7 +55,7 @@ final class ServerCard
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function build(string $name, string $description, string $version, string $endpointUrl, ?string $registryName = null): array
 	{
@@ -84,7 +84,7 @@ final class ServerCard
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function isValidName(string $name): bool
 	{
@@ -101,7 +101,7 @@ final class ServerCard
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function derivedName(string $endpointUrl): ?string
 	{
@@ -120,7 +120,7 @@ final class ServerCard
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function isCardPath(string $requestPath, string $basePath): bool
 	{
@@ -135,7 +135,7 @@ final class ServerCard
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function respond(string $method, array $card): HttpResponse
 	{

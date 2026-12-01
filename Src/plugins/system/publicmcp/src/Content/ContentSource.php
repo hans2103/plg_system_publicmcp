@@ -22,7 +22,7 @@ use HKweb\Plugin\System\PublicMcp\Config\Collection;
  * Guest-visible content as the tools read it. ContentRepository is the Joomla implementation;
  * tests use a fake.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 interface ContentSource
 {
@@ -37,7 +37,7 @@ interface ContentSource
 	 *
 	 * @return  Page
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function latest(Collection $c, ?string $fromDate, ?string $toDate, int $limit, int $offset): Page;
 
@@ -53,7 +53,7 @@ interface ContentSource
 	 *
 	 * @return  Page
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function upcoming(Collection $c, string $fromDate, ?string $toDate, array $tagAliases, int $limit, int $offset): Page;
 
@@ -67,7 +67,7 @@ interface ContentSource
 	 *
 	 * @return  Page
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function search(array $collections, string $query, int $limit, int $offset): Page;
 
@@ -79,7 +79,7 @@ interface ContentSource
 	 *
 	 * @return  ItemRow|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function find(array $collections, int $id): ?ItemRow;
 
@@ -90,7 +90,7 @@ interface ContentSource
 	 *
 	 * @return  list<array{alias: string, title: string, tags: list<array{alias: string, title: string}>}>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function tagGroups(Collection $c): array;
 
@@ -101,7 +101,7 @@ interface ContentSource
 	 *
 	 * @return  array<string, string>  name => label
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function fieldLabels(array $names): array;
 }

@@ -22,14 +22,14 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 /**
  * get_item: one item in full, with its text as Markdown and the exposed fields.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class GetItemTool extends AbstractTool
 {
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string
 	{
@@ -39,7 +39,7 @@ final class GetItemTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
@@ -50,7 +50,7 @@ final class GetItemTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array
 	{
@@ -67,7 +67,7 @@ final class GetItemTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	protected function run(array $arguments): ToolResult
 	{

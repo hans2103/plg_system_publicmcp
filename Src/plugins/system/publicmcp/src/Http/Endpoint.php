@@ -23,7 +23,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\JsonRpc;
  * error (HTTP 500, no exception text), never an HTML error page; the failure itself goes to the
  * error callback (the log). No Joomla dependency.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class Endpoint
 {
@@ -42,7 +42,7 @@ final class Endpoint
 	 * @param   callable|null  $onError  fn(\Throwable): void, told about a failure that became a 500.
 	 * @param   boolean        $offline  Whether the site is offline: then nothing is served (503).
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(callable $allow, callable $serve, ?callable $onError = null, private readonly bool $offline = false)
 	{
@@ -56,7 +56,7 @@ final class Endpoint
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function run(): HttpResponse
 	{

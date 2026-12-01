@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * The outcome of a tool call: text for humans plus structured data for machines.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ToolResult
 {
@@ -27,7 +27,7 @@ final class ToolResult
 	 * @param   string                $text        Human-readable text.
 	 * @param   array<string, mixed>  $structured  Machine-readable data (structuredContent).
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(public readonly string $text, public readonly array $structured)
 	{

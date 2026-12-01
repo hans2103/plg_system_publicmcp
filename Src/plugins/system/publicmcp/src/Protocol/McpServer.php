@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * Handles MCP requests (JSON-RPC 2.0) for a fixed set of read-only tools. No Joomla dependency.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class McpServer
 {
@@ -47,7 +47,7 @@ final class McpServer
 	 *
 	 * @throws  \InvalidArgumentException  When two tools share a name.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly string $name,
@@ -72,7 +72,7 @@ final class McpServer
 	 *
 	 * @return  string|null  The JSON response, or null when no response is needed.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function handle(string $body): ?string
 	{
@@ -122,7 +122,7 @@ final class McpServer
 	 *
 	 * @return  integer
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function toolCallsIn(array $batch): int
 	{
@@ -144,7 +144,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>|null  The response, or null for a notification.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function handleMessage(\stdClass $message): ?array
 	{
@@ -158,7 +158,7 @@ final class McpServer
 	 *
 	 * @return  string  'modern' or 'legacy'.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function eraOf(\stdClass $message): string
 	{
@@ -175,7 +175,7 @@ final class McpServer
 	 *
 	 * @return  string|null  The version, or null for a legacy message or a non-string version.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function modernVersionOf(\stdClass $message): ?string
 	{
@@ -196,7 +196,7 @@ final class McpServer
 	 *
 	 * @return  int|string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function idOf(\stdClass $message): int|string|null
 	{
@@ -210,7 +210,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function dispatch(mixed $message): ?array
 	{
@@ -254,7 +254,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function handleLegacy(int|string $id, string $method, \stdClass $params): array
 	{
@@ -276,7 +276,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function handleModern(int|string $id, string $method, \stdClass $params): array
 	{
@@ -325,7 +325,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function initialize(\stdClass $params): array
 	{
@@ -348,7 +348,7 @@ final class McpServer
 	 *
 	 * @return  array<int, array<string, mixed>>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function listTools(bool $modern): array
 	{
@@ -380,7 +380,7 @@ final class McpServer
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function callTool(int|string $id, \stdClass $params, bool $modern): array
 	{

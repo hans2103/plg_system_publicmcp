@@ -26,7 +26,7 @@ use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
  * Turns ItemRows into the output of the tools: list items, the full item and one-line Markdown.
  * Only exposed fields leave; event-mapped fields only through the EventDates keys.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class ItemPresenter
 {
@@ -46,7 +46,7 @@ final class ItemPresenter
 	 * @param   callable|null              $translate    fn(string): string for field labels and option texts
 	 *                                                   (Joomla's Text::_); null leaves them as they are.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		private readonly TextRenderer $renderer,
@@ -72,7 +72,7 @@ final class ItemPresenter
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function listItem(ItemRow $row): array
 	{
@@ -108,7 +108,7 @@ final class ItemPresenter
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function detail(ItemRow $row, array $labels): array
 	{
@@ -156,7 +156,7 @@ final class ItemPresenter
 	 *
 	 * @return  string|list<string>|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function fieldValue(string|array|null $raw, ?array $meta): string|array|null
 	{
@@ -208,7 +208,7 @@ final class ItemPresenter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function optionText(string $value, array $params): string
 	{
@@ -229,7 +229,7 @@ final class ItemPresenter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function mediaPath(string $value): string
 	{
@@ -248,7 +248,7 @@ final class ItemPresenter
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function imageUrl(string $path): ?string
 	{
@@ -276,7 +276,7 @@ final class ItemPresenter
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function isJsonStructure(string $text): bool
 	{
@@ -296,7 +296,7 @@ final class ItemPresenter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function line(array $item): string
 	{
@@ -327,7 +327,7 @@ final class ItemPresenter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function absolutise(string $markdown, string $root): string
 	{
@@ -366,7 +366,7 @@ final class ItemPresenter
 	 *
 	 * @return  Collection|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function collectionOf(ItemRow $row): ?Collection
 	{
@@ -386,7 +386,7 @@ final class ItemPresenter
 	 *
 	 * @return  string|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function localDate(string $utc): ?string
 	{

@@ -21,7 +21,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\JsonRpc;
 /**
  * An HTTP response as the transport decides it; the plugin sends it.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class HttpResponse
 {
@@ -30,7 +30,7 @@ final class HttpResponse
 	 * @param   array<string, string>   $headers  The response headers.
 	 * @param   string                  $body     The body (may be empty).
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function __construct(
 		public readonly int $status,
@@ -46,7 +46,7 @@ final class HttpResponse
 	 *
 	 * @return  self
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function withHeaders(array $headers): self
 	{
@@ -63,7 +63,7 @@ final class HttpResponse
 	 *
 	 * @return  self
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function error(int $status, int $code, string $message, array $headers = []): self
 	{

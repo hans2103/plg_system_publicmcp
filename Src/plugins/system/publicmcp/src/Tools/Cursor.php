@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Tools;
 /**
  * The opaque paging cursor: base64 of the offset of the next page (as ContentRepository makes it).
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 final class Cursor
 {
@@ -33,7 +33,7 @@ final class Cursor
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function encode(int $offset): string
 	{
@@ -49,7 +49,7 @@ final class Cursor
 	 *
 	 * @throws  \InvalidArgumentException  Not a cursor this server made.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function decode(mixed $cursor): int
 	{

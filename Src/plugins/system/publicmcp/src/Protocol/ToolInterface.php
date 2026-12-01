@@ -19,7 +19,7 @@ namespace HKweb\Plugin\System\PublicMcp\Protocol;
 /**
  * A read-only MCP tool.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.49.1
  */
 interface ToolInterface
 {
@@ -28,7 +28,7 @@ interface ToolInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function name(): string;
 
@@ -37,7 +37,7 @@ interface ToolInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function description(): string;
 
@@ -46,7 +46,7 @@ interface ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function inputSchema(): array;
 
@@ -59,7 +59,7 @@ interface ToolInterface
 	 *
 	 * @throws  ToolException  For an error the user should see.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function call(array $arguments): ToolResult;
 }

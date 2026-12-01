@@ -106,7 +106,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  boolean
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function isMcpPath(string $requestPath, string $basePath): bool
 	{
@@ -170,7 +170,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function allowedOrigins(): array
 	{
@@ -186,7 +186,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function onExtensionBeforeSave(BeforeSaveEvent $event): void
 	{
@@ -224,7 +224,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function onExtensionAfterSave(AfterSaveEvent $event): void
 	{
@@ -246,7 +246,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function onContentChanged(Event $event): void
 	{
@@ -258,7 +258,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function clearCache(): void
 	{
@@ -276,7 +276,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  array<string, Collection>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function collections(): array
 	{
@@ -303,7 +303,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  TextRenderer
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public function textRenderer(): TextRenderer
 	{
@@ -357,7 +357,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  Dispatcher
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function contentDispatcher(array $allowed): Dispatcher
 	{
@@ -380,7 +380,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function parsePluginNames(string $raw): array
 	{
@@ -394,7 +394,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function serve(): HttpResponse
 	{
@@ -439,7 +439,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  HttpResponse
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function serveCard(): HttpResponse
 	{
@@ -476,7 +476,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  list<ToolInterface>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function tools(array $collections): array
 	{
@@ -545,7 +545,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	public static function cacheArguments(string $name, array $arguments, string $today): array
 	{
@@ -562,7 +562,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  ResponseCache
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function responseCache(): ResponseCache
 	{
@@ -594,7 +594,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function registerLogger(): void
 	{
@@ -612,7 +612,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  LogThrottle
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function logThrottle(): LogThrottle
 	{
@@ -639,7 +639,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  void
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private static function log(string $what, \Throwable $e): void
 	{
@@ -667,7 +667,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function siteOrigin(): string
 	{
@@ -681,7 +681,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function pluginVersion(): string
 	{
@@ -698,7 +698,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  never
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function send($app, HttpResponse $response): never
 	{
@@ -722,7 +722,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  array<string, string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function requestHeaders(): array
 	{
@@ -742,7 +742,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function clientIp(): string
 	{
@@ -764,7 +764,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  RateLimiter
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.49.1
 	 */
 	private function rateLimiter(): RateLimiter
 	{
