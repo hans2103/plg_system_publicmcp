@@ -41,13 +41,15 @@ final class TextRenderer
 	 * @param   callable  $prepareEvent         fn(ItemRow): ?string. Dispatches the prepare event and returns the HTML a listener set, or null.
 	 * @param   callable  $runContentPlugins    fn(string $html, ItemRow): string. Runs the allowlisted content plugins.
 	 * @param   boolean   $hasAllowedPlugins    Whether any content plugin is allowed; when false the runner is never called.
+	 * @param   callable|null  $onError         fn(\Throwable): void. Told about a listener or plugin that threw; the text falls back, the call goes on.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
 	public function __construct(
 		private readonly mixed $prepareEvent,
 		private readonly mixed $runContentPlugins,
-		private readonly bool $hasAllowedPlugins
+		private readonly bool $hasAllowedPlugins,
+		private readonly mixed $onError = null
 	) {
 	}
 
@@ -62,12 +64,23 @@ final class TextRenderer
 	 */
 	public function markdown(ItemRow $row): string
 	{
-		$html = ($this->prepareEvent)($row);
+		try {
+			$html = ($this->prepareEvent)($row);
+		} catch (\Throwable $e) {
+			$this->report($e);
+			$html = null;
+		}
+
 		$html = \is_string($html) ? $html : $row->introtext . $row->fulltext;
-		$html = preg_replace(self::PLUGIN_TAG, '', $html) ?? '';
+		$html = $this->stripTags($html);
 
 		if ($this->hasAllowedPlugins) {
-			$html = (string) ($this->runContentPlugins)($html, $row);
+			try {
+				$html = (string) ($this->runContentPlugins)($html, $row);
+			} catch (\Throwable $e) {
+				// Keep the unprocessed HTML.
+				$this->report($e);
+			}
 		}
 
 		$html = $this->sanitise($html);
@@ -117,6 +130,52 @@ final class TextRenderer
 	}
 
 	/**
+	 * Removes plugin tags until none is left (removing one can join the pieces around it into a new one).
+	 *
+	 * @param   string  $html  The HTML.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function stripTags(string $html): string
+	{
+		for ($i = 0; $i < 5; $i++) {
+			$next = preg_replace(self::PLUGIN_TAG, '', $html);
+
+			if ($next === null || $next === $html) {
+				break;
+			}
+
+			$html = $next;
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Passes a contained failure to the error callback, which must never break the request.
+	 *
+	 * @param   \Throwable  $e  The failure.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function report(\Throwable $e): void
+	{
+		if ($this->onError === null) {
+			return;
+		}
+
+		try {
+			($this->onError)($e);
+		} catch (\Throwable) {
+			// Reporting must never break a request.
+		}
+	}
+
+	/**
 	 * Removes HTML comments and any link or image target with an unsafe scheme (javascript:, data:, ...).
 	 *
 	 * The attribute is dropped, so the text stays and the link does not. Browsers ignore whitespace and
@@ -146,11 +205,17 @@ final class TextRenderer
 			$comment->parentNode?->removeChild($comment);
 		}
 
-		foreach (['//a[@href]' => 'href', '//img[@src]' => 'src'] as $query => $attribute) {
-			foreach ($xpath->query($query) ?: [] as $element) {
-				if (!$this->isSafeUrl($element->getAttribute($attribute))) {
-					$element->removeAttribute($attribute);
-				}
+		// The converter only emits a[href] and img[src] as URLs, so those are the only attributes to check.
+		foreach ($xpath->query('//a[@href]') ?: [] as $element) {
+			if (!$this->isSafeUrl($element->getAttribute('href'))) {
+				$element->removeAttribute('href');
+			}
+		}
+
+		foreach (iterator_to_array($xpath->query('//img[@src]') ?: []) as $element) {
+			if (!$this->isSafeUrl($element->getAttribute('src'))) {
+				// Drop the image, keep its alt text as plain text.
+				$element->parentNode?->replaceChild($doc->createTextNode($element->getAttribute('alt')), $element);
 			}
 		}
 
@@ -175,10 +240,26 @@ final class TextRenderer
 	 */
 	private function isSafeUrl(string $url): bool
 	{
-		$url = preg_replace('/[\x00-\x20\x7f]+/', '', $url) ?? '';
+		// libxml does not decode HTML5 named entities (&colon;, &Tab;, &NewLine;), so decode until stable.
+		for ($i = 0; $i < 5; $i++) {
+			$decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+			if ($decoded === $url) {
+				break;
+			}
+
+			$url = $decoded;
+		}
+
+		$url = preg_replace('/[\x00-\x20\x7f]+/u', '', $url) ?? '';
+
+		// Relative only when no colon comes before the first / ? or #.
+		if (preg_match('/^[^\/?#:]*(?:[\/?#]|$)/', $url) === 1) {
+			return true;
+		}
 
 		if (preg_match('/^([a-z][a-z0-9+.-]*):/i', $url, $m) !== 1) {
-			return true;
+			return false;
 		}
 
 		return \in_array(strtolower($m[1]), self::SAFE_SCHEMES, true);

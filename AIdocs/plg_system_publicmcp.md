@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: TextRenderer fix round: HTML5 named entities decoded before the scheme check, relative = no colon before / ? #, private content dispatcher built once per request, listener/plugin exceptions contained and logged, image with unsafe src becomes its alt text (issue #000)
 - 2026-12-01: `Content/TextRenderer` (article text to Markdown, event `onPublicMcpPrepareArticleText`, opt-in content plugins via `allowed_content_plugins`) and `PublicMcp::textRenderer()` (issue #000)
 - 2026-12-01: unusable `field:` start: no `created` fallback in EventDates (null start), excluded in `upcoming()` (issue #000)
 - 2026-12-01: `Content/EventDates` added: local dates, raw times and "when" line of an agenda item (issue #000)
@@ -16,7 +17,7 @@
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: 2f208ab
+Verified against: 1a0e834
 Covers:
 - package.xml
 - package_script.php
@@ -77,7 +78,8 @@ Covers:
 
 ## Article text (`src/Content/TextRenderer.php`)
 
-- Joomla-free (callables injected), unit-tested in `tests/unit/TextRendererTest.php`. `markdown(ItemRow)` order: (1) the prepare callable (HTML a listener set, or null) else `introtext . fulltext`; (2) plugin tags `/\{[a-z][^{}\n]{0,200}\}/i` removed (also from listener HTML); (3) only when `$hasAllowedPlugins`, the content-plugin runner; (4) `sanitise()`: DOM pass that drops HTML comments and the `href`/`src` of links/images whose scheme (after removing whitespace/control chars) is not http, https, mailto or tel (relative stays); (5) `league/html-to-markdown` with agentready's options except `remove_nodes = script style iframe form`, plus `TableConverter`, then a small tidy.
+- Joomla-free (callables injected), unit-tested in `tests/unit/TextRendererTest.php`. `markdown(ItemRow)` order: (1) the prepare callable (HTML a listener set, or null) else `introtext . fulltext`; (2) plugin tags `/\{[a-z][^{}\n]{0,200}\}/i` removed (also from listener HTML); (3) only when `$hasAllowedPlugins`, the content-plugin runner; (4) `sanitise()`: DOM pass that drops HTML comments, the `href` of links and the whole image (alt text stays) whose URL has a scheme other than http, https, mailto or tel; the URL is entity-decoded (HTML5 named entities too) until stable and stripped of whitespace/control chars first, and counts as relative only without a colon before the first `/`, `?` or `#`; tag stripping repeats until stable; (5) `league/html-to-markdown` with agentready's options except `remove_nodes = script style iframe form`, plus `TableConverter`, then a small tidy.
 - `summary(ItemRow, int $maxChars = 300)`: the Markdown with its syntax stripped, whitespace collapsed, cut on a word boundary plus `…` (so at most `$maxChars + 1` characters).
 - Wiring in `PublicMcp::textRenderer()` (called by the tools): the prepare callable dispatches a generic `Joomla\Event\Event` `onPublicMcpPrepareArticleText` (`article` = ItemRow, `html` = null; a listener sets `html`) on the plugin's dispatcher. The runner uses a private `Joomla\Event\Dispatcher`, imports only the allowlisted content plugins into it (`PluginHelper::importPlugin('content', $name, true, $dispatcher)`) and dispatches `onContentPrepare` (context `com_content.article`). Param `allowed_content_plugins` (textarea, default empty) via `PublicMcp::parsePluginNames()` (names `[a-z0-9_]{1,64}`, split on whitespace/commas). Event contract: README.
+- A throwing listener falls back to `introtext . fulltext`, a throwing plugin keeps the unprocessed HTML; both go to the optional `$onError` callable (the plugin logs a WARNING in category `plg_system_publicmcp`). The private dispatcher is built once per instance (`contentDispatcher()`): PluginHelper caches imports by the dispatcher's object hash, so a fresh one per article would stop the plugins after the first. `PluginHelper` only loads plugins that are enabled in Joomla, so an allowlisted but disabled plugin does nothing.
 - The runner is not unit-tested (needs Joomla); verify in ddev once Task 8 calls it.

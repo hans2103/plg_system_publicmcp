@@ -49,6 +49,9 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	/** @var array<string, Collection>|null Parsed collections, memoised per request. */
 	private ?array $collections = null;
 
+	/** @var Dispatcher|null Private dispatcher holding only the allowlisted content plugins, built once per request. */
+	private ?Dispatcher $contentDispatcher = null;
+
 	/** Cache group that holds the rate limit counters. */
 	private const RATE_GROUP = 'plg_system_publicmcp_rate';
 
@@ -189,6 +192,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	public function textRenderer(): TextRenderer
 	{
 		$allowed = self::parsePluginNames((string) $this->params->get('allowed_content_plugins', ''));
+		$self    = $this;
 
 		return new TextRenderer(
 			function (ItemRow $row): ?string {
@@ -198,13 +202,8 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 
 				return \is_string($html) ? $html : null;
 			},
-			static function (string $html, ItemRow $row) use ($allowed): string {
-				// A private dispatcher: only the allowlisted plugins listen, whatever else is loaded.
-				$dispatcher = new Dispatcher();
-
-				foreach ($allowed as $name) {
-					PluginHelper::importPlugin('content', $name, true, $dispatcher);
-				}
+			static function (string $html, ItemRow $row) use ($allowed, $self): string {
+				$dispatcher = $self->contentDispatcher($allowed);
 
 				$article = (object) [
 					'id'        => $row->id,
@@ -224,8 +223,38 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 
 				return (string) $article->text;
 			},
-			$allowed !== []
+			$allowed !== [],
+			static function (\Throwable $e): void {
+				try {
+					Log::add('Article text failed: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
+				} catch (\Throwable) {
+					// Logging must never break a request.
+				}
+			}
 		);
+	}
+
+	/**
+	 * The private dispatcher with only the allowlisted content plugins, built once and kept referenced:
+	 * PluginHelper caches imports by the dispatcher's object hash, which a freed object would hand on.
+	 *
+	 * @param   list<string>  $allowed  Plugin element names.
+	 *
+	 * @return  Dispatcher
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function contentDispatcher(array $allowed): Dispatcher
+	{
+		if ($this->contentDispatcher === null) {
+			$this->contentDispatcher = new Dispatcher();
+
+			foreach ($allowed as $name) {
+				PluginHelper::importPlugin('content', $name, true, $this->contentDispatcher);
+			}
+		}
+
+		return $this->contentDispatcher;
 	}
 
 	/**

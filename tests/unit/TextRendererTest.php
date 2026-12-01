@@ -51,13 +51,17 @@ $out = $plain()->markdown($row('<p>a</p><div class="x"><span>b</span></div><butt
 check('unknown tags keep only their text', str_contains($out, '<') || str_contains($out, 'onclick'), false);
 
 // Security: javascript links and comments.
-foreach (['javascript:alert(1)', 'JaVaScRiPt:alert(1)', '  javascript:alert(1)', "java\tscript:alert(1)", 'jav&#x61;script:alert(1)', 'vbscript:x', 'data:text/html,<b>x</b>'] as $href) {
+foreach (['javascript:alert(1)', 'JaVaScRiPt:alert(1)', '  javascript:alert(1)', "java\tscript:alert(1)", 'jav&#x61;script:alert(1)', 'vbscript:x', 'data:text/html,<b>x</b>', 'javascript&colon;alert(1)', 'javascript&Tab;:alert(1)', 'java&NewLine;script:alert(1)', 'javascript&#58;alert(1)', 'javascript&amp;colon;alert(1)'] as $href) {
 	$out = $plain()->markdown($row('<p><a href="' . $href . '">klik</a> na</p>'));
 	check("unsafe href dropped: $href", $out, 'klik na');
 }
 check('mailto link kept', $plain()->markdown($row('<p><a href="mailto:a@example.org">mail</a></p>')), '[mail](mailto:a@example.org)');
 check('relative link kept', $plain()->markdown($row('<p><a href="/agenda">agenda</a></p>')), '[agenda](/agenda)');
-check('javascript image dropped', str_contains($plain()->markdown($row('<p><img src="javascript:x" alt="plaatje"></p>')), 'javascript'), false);
+check('javascript image dropped, alt kept as text', $plain()->markdown($row('<p><img src="javascript:x" alt="plaatje"></p>')), 'plaatje');
+check('relative url with colon after ?', $plain()->markdown($row('<p><a href="/a?b=c:d">x</a></p>')), '[x](/a?b=c:d)');
+check('relative url with colon in fragment', $plain()->markdown($row('<p><a href="#a:b">x</a></p>')), '[x](#a:b)');
+check('colon before slash is a scheme', $plain()->markdown($row('<p><a href="foo:/a">x</a></p>')), 'x');
+check('nested tags removed', $plain()->markdown($row('<p>a{lo{x}adposition y}b</p>')), 'ab');
 $out = $plain()->markdown($row('<p>zicht<!-- geheim --><!--[if IE]>x<![endif]-->baar</p>'));
 check('html comments removed', [str_contains($out, 'geheim'), str_contains($out, '<!--'), str_contains($out, 'zicht')], [false, false, true]);
 
@@ -74,6 +78,28 @@ check('runner never called without allowed plugins', $calls, 0);
 $on = new TextRenderer($noEvent, $runner, true);
 check('runner called with allowed plugins, tags already gone', $on->markdown($row('<p>x {field 1}</p>')), "x\n\ndoor plugin");
 check('runner called once', $calls, 1);
+
+// Failures are contained.
+$errors = [];
+$log    = static function (Throwable $e) use (&$errors): void {
+	$errors[] = $e->getMessage();
+};
+$boom   = new TextRenderer(static function (ItemRow $r): ?string {
+	throw new RuntimeException('listener');
+}, static function (string $html, ItemRow $r): string {
+	throw new RuntimeException('plugin');
+}, true, $log);
+check('throwing listener and plugin: falls back to the raw text', $boom->markdown($row('<p>intro</p>', '<p>full</p>')), "intro\n\nfull");
+check('both failures reported', $errors, ['listener', 'plugin']);
+$quiet = new TextRenderer(static function (ItemRow $r): ?string {
+	throw new RuntimeException('x');
+}, $noPlugin, false, static function (Throwable $e): void {
+	throw new RuntimeException('logger broke');
+});
+check('throwing logger is contained too', $quiet->markdown($row('<p>ok</p>')), 'ok');
+check('throwing listener without logger', (new TextRenderer(static function (ItemRow $r): ?string {
+	throw new RuntimeException('x');
+}, $noPlugin, false))->markdown($row('<p>ok</p>')), 'ok');
 
 // Summary.
 $long = $plain()->summary($row('<p>' . str_repeat('woord ', 200) . '</p>'));
