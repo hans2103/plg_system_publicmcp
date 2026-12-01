@@ -111,6 +111,23 @@ check('summary is plain text', $plain()->summary($row('<h2>Kop</h2><p>met <a hre
 check('summary custom limit', $plain()->summary($row('<p>een twee drie vier</p>'), 8), 'een twee…');
 check('summary of nothing is empty', $plain()->summary($row()), '');
 
+// Entities: the Markdown shows what a visitor sees, not the library's htmlspecialchars() output.
+check('&amp; in heading', $plain()->markdown($row('<h1>Bouwen &amp; bouwhal</h1>')), '# Bouwen & bouwhal');
+check('&amp; in paragraph', $plain()->markdown($row('<p>Verkiezing &amp; Kèk</p>')), 'Verkiezing & Kèk');
+check('literal & in heading and paragraph', $plain()->markdown($row('<h2>R & B</h2><p>Q & A</p>')), "## R & B\n\nQ & A");
+check('&quot; in heading and paragraph', $plain()->markdown($row('<h2>&quot;Kop&quot;</h2><p>&quot;tekst&quot;</p>')), "## \"Kop\"\n\n\"tekst\"");
+check('&lt; and &gt; that cannot open markup are plain', $plain()->markdown($row('<h2>a &lt; b</h2><p>3 &gt; 2 &lt;3</p>')), "## a < b\n\n3 > 2 <3");
+check('&lt; before a tag name keeps its entity', $plain()->markdown($row('<h2>&lt;b&gt;</h2><p>&lt;script&gt;x&lt;/script&gt;</p>')), "## &lt;b>\n\n&lt;script>x&lt;/script>");
+check('&lt; before a comment keeps its entity, no stray backslash', $plain()->markdown($row('<p>&lt;!-- x --&gt; y</p>')), '&lt;!-- x --> y');
+check('&lt; before an autolink keeps its entity', $plain()->markdown($row('<p>&lt;https://x.nl&gt;</p>')), '&lt;https://x.nl>');
+check('leading &gt; is no blockquote', $plain()->markdown($row('<p>a<br>&gt; b</p>')), "a  \n\\> b");
+check('leading &gt; in a div keeps its entity', $plain()->markdown($row('<div>&gt; b &gt; c</div>')), '&gt; b > c');
+check('visible entity text decoded only once', $plain()->markdown($row('<p>&amp;amp; &amp;lt;</p>')), '&amp; &lt;');
+check('& in link text', $plain()->markdown($row('<p><a href="/x?a=1&amp;b=2">Q &amp; A</a></p>')), '[Q & A](/x?a=1&b=2)');
+check('& and quotes in image alt', $plain()->markdown($row('<p><img src="/x.jpg" alt="R &amp; &quot;B&quot; [1]"></p>')), '![R & "B" &#91;1&#93;](/x.jpg)');
+check('code keeps its characters', $plain()->markdown($row('<p><code>a &amp;&amp; b &lt; c</code></p>')), '`a && b < c`');
+check('summary shows & < > as characters', $plain()->summary($row('<h1>Bouwen &amp; bouwhal</h1><p>&lt;b&gt; &quot;x&quot;</p>')), 'Bouwen & bouwhal <b> "x"');
+
 // htmlToMarkdown (editor fields): same pipeline, no content plugins.
 check('htmlToMarkdown strips plugin tags and converts', $plain()->htmlToMarkdown('<p>Prijs {loadposition x}<strong>5 euro</strong></p>'), 'Prijs **5 euro**');
 check('htmlToMarkdown drops unsafe links', $plain()->htmlToMarkdown('<a href="javascript:alert(1)">x</a>'), 'x');
