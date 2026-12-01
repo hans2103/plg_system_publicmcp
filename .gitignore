@@ -1,0 +1,38 @@
+# Build artifacts
+*.zip
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+
+# Logs en tijdelijke bestanden
+*.log
+*.tmp
+*.bak
+
+# Brainstorm visual companion
+.superpowers/
+
+# Pakket-uitvoer en persoonlijke instellingen
+/packages/
+.dev-local
+CLAUDE.local.md
+
+# Lokale act-run (bin/run-act.sh)
+act-event.json
+.actrc
+
+# Composer-binaries van gebundelde libraries: niet nodig op een site.
+Src/plugins/system/publicmcp/vendor/bin/
+# Ontwikkelbestanden van gebundelde libraries (ook in .deployignore).
+Src/plugins/system/publicmcp/vendor/*/*/.github/
+Src/plugins/system/publicmcp/vendor/*/*/bin/
+Src/plugins/system/publicmcp/vendor/*/*/CONDUCT.md
+Src/plugins/system/publicmcp/vendor/*/*/phpcs.xml.dist
+Src/plugins/system/publicmcp/vendor/*/*/phpstan.neon.dist
+Src/plugins/system/publicmcp/vendor/*/*/psalm.xml
