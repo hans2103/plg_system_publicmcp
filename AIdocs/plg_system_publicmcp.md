@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: invalid collections block saving (`onExtensionBeforeSave`), blank rows are skipped, `collections()` memoised and logs the reason (issue #000)
 - 2026-12-01: collections in the settings: `Config/` (Collection, EventMapping, CollectionConfig), subform `collections` in the manifest (issue #000)
 - 2026-12-01: `/mcp` guarded by `Endpoint` (failures -> JSON-RPC -32603, HTTP 500); rate limiter fails open, IPv6 per /64; version from manifest; site origin from Uri::root() (issue #000)
 - 2026-12-01: HTTP transport and `/mcp` route with per-IP rate limit; plugin params added (issue #000)
@@ -52,4 +53,5 @@ Covers:
 - Joomla-free, unit-tested in `tests/unit/CollectionConfigTest.php`. `CollectionConfig::fromParams()` takes the `collections` param (Joomla keys the subform rows `collections0`, `collections1`, ...; rows may be arrays or stdClass) and returns `array<name, Collection>`.
 - Throws `InvalidArgumentException` for a duplicate name, a name outside `^[a-z][a-z0-9_]{0,31}$`, a type other than `articles`/`events`, or an `events` collection without valid `start_source` (`created`, `publish_up`, or `field` plus `start_field`, stored as `field:<name>`). `articles` ignore the event settings (`event` is null).
 - Category and tag ids become unique positive ints; `exposed_fields` and `location_fields` are comma lists (trimmed, empties dropped); empty optional event fields become null. Title falls back to the name.
-- Manifest: subform `collections` (inline `<form>`), event fields use `showon="type:events"`. `PublicMcp::collections()` returns the parsed set, or `[]` on an invalid config (never throws); no tool uses it yet.
+- Manifest: subform `collections` (inline `<form>`), event fields use `showon="type:events"`. `PublicMcp::collections()` returns the parsed set (memoised per request), or `[]` on an invalid config (never throws; logs a warning in category `plg_system_publicmcp`); no tool uses it yet.
+- A row whose values are all empty (ignoring the defaulted `type`, `include_subcategories`, `start_source`), i.e. a just added row, is skipped. Any other invalid row fails the whole config (all or nothing). `onExtensionBeforeSave` (context `com_plugins.plugin`, this plugin only) runs `CollectionConfig::fromRaw()` on the submitted params and, on `InvalidArgumentException`, sets the table error and adds result `false`: the save is blocked and the admin sees the reason.

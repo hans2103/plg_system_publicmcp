@@ -24,7 +24,7 @@ namespace HKweb\Plugin\System\PublicMcp\Config;
 final class CollectionConfig
 {
 	/**
-	 * Builds the collections from the plugin parameter.
+	 * Builds the collections from the plugin parameter. Rows that are still empty (a just added row) are skipped.
 	 *
 	 * Joomla stores a multiple subform as an array or object keyed collections0, collections1, ...;
 	 * rows may be arrays or stdClass objects.
@@ -48,6 +48,10 @@ final class CollectionConfig
 				throw new \InvalidArgumentException('A collection row is not an object.');
 			}
 
+			if (self::isBlank($row)) {
+				continue;
+			}
+
 			$collection = self::parseRow($row);
 
 			if (isset($collections[$collection->name])) {
@@ -58,6 +62,52 @@ final class CollectionConfig
 		}
 
 		return $collections;
+	}
+
+	/**
+	 * Builds the collections from a raw parameter value of any shape (Registry array or object, JSON round trip).
+	 *
+	 * @param   mixed  $param  The raw `collections` value.
+	 *
+	 * @return  array<string, Collection>
+	 *
+	 * @throws  \InvalidArgumentException  See fromParams().
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function fromRaw(mixed $param): array
+	{
+		$array = json_decode((string) json_encode($param), true);
+
+		return self::fromParams(\is_array($array) ? $array : []);
+	}
+
+	/**
+	 * Tells whether a row is a freshly added one: every value is empty, apart from the fields that have a default.
+	 *
+	 * @param   array<array-key, mixed>  $row  The row values.
+	 *
+	 * @return  bool
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function isBlank(array $row): bool
+	{
+		foreach ($row as $key => $value) {
+			if (\in_array($key, ['type', 'include_subcategories', 'start_source'], true)) {
+				continue;
+			}
+
+			if (\is_array($value) || \is_object($value)) {
+				if ((array) $value !== []) {
+					return false;
+				}
+			} elseif ($value !== null && trim((string) $value) !== '') {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

@@ -98,6 +98,16 @@ check('field start source', CollectionConfig::fromParams([$field])['agenda']->ev
 $withEvent = $articles + ['start_source' => 'created'];
 check('articles ignore start source', CollectionConfig::fromParams([$withEvent])['nieuws']->event, null);
 
+// A freshly added row (only defaults) is skipped, not an error
+$fresh = ['name' => '', 'title' => '', 'description' => '', 'type' => 'articles', 'categories' => [], 'include_subcategories' => '0',
+	'exposed_fields' => '', 'tag_groups' => [], 'start_source' => 'created', 'start_field' => '', 'end_date_field' => '',
+	'start_time_field' => '', 'end_time_field' => '', 'location_fields' => ''];
+check('valid row + empty row -> one collection', array_keys(CollectionConfig::fromParams(['collections0' => $articles, 'collections1' => $fresh])), ['nieuws']);
+check('only empty row -> none', CollectionConfig::fromParams([$fresh]), []);
+check('row with only a description is not blank', $throws([['description' => 'x'] + $fresh]), true);
+check('fromRaw accepts stdClass', array_keys(CollectionConfig::fromRaw(json_decode((string) json_encode(['c0' => $articles])))), ['nieuws']);
+check('fromRaw null -> none', CollectionConfig::fromRaw(null), []);
+
 // Empty config
 check('empty param', CollectionConfig::fromParams([]), []);
 

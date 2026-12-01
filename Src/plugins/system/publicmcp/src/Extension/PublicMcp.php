@@ -24,7 +24,10 @@ use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
 use HKweb\Plugin\System\PublicMcp\Http\Transport;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use Joomla\CMS\Cache\CacheControllerFactoryInterface;
+use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Event\SubscriberInterface;
@@ -36,6 +39,9 @@ use Joomla\Event\SubscriberInterface;
  */
 final class PublicMcp extends CMSPlugin implements SubscriberInterface
 {
+	/** @var array<string, Collection>|null Parsed collections, memoised per request. */
+	private ?array $collections = null;
+
 	/** Cache group that holds the rate limit counters. */
 	private const RATE_GROUP = 'plg_system_publicmcp_rate';
 
@@ -49,7 +55,8 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	public static function getSubscribedEvents(): array
 	{
 		return [
-			'onAfterInitialise' => 'onAfterInitialise',
+			'onAfterInitialise'      => 'onAfterInitialise',
+			'onExtensionBeforeSave' => 'onExtensionBeforeSave',
 		];
 	}
 
@@ -95,7 +102,47 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
+	 * Blocks saving this plugin's settings when the collections are invalid, and tells the admin why.
+	 *
+	 * @param   BeforeSaveEvent  $event  The event.
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function onExtensionBeforeSave(BeforeSaveEvent $event): void
+	{
+		$item = $event->getItem();
+
+		if (
+			$event->getContext() !== 'com_plugins.plugin'
+			|| ($item->element ?? '') !== 'publicmcp'
+			|| ($item->folder ?? '') !== 'system'
+		) {
+			return;
+		}
+
+		$data   = (array) $event->getData();
+		$params = (array) ($data['params'] ?? []);
+
+		try {
+			CollectionConfig::fromRaw($params['collections'] ?? []);
+		} catch (\InvalidArgumentException $e) {
+			$this->loadLanguage();
+			$message = Text::sprintf('PLG_SYSTEM_PUBLICMCP_ERROR_COLLECTIONS_INVALID', $e->getMessage());
+
+			if (method_exists($item, 'setError')) {
+				$item->setError($message);
+			}
+
+			$event->addResult(false);
+		}
+	}
+
+	/**
 	 * Returns the configured collections, keyed by name; an invalid configuration yields none (never throws).
+	 *
+	 * The reason is logged (category plg_system_publicmcp); saving an invalid configuration is blocked in the admin.
 	 *
 	 * @return  array<string, Collection>
 	 *
@@ -103,14 +150,23 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 */
 	public function collections(): array
 	{
-		// The Registry may hold the subform as stdClass; normalise to arrays.
-		$param = json_decode((string) json_encode($this->params->get('collections', [])), true);
+		if ($this->collections !== null) {
+			return $this->collections;
+		}
 
 		try {
-			return CollectionConfig::fromParams(\is_array($param) ? $param : []);
-		} catch (\InvalidArgumentException) {
-			return [];
+			$this->collections = CollectionConfig::fromRaw($this->params->get('collections', []));
+		} catch (\Throwable $e) {
+			$this->collections = [];
+
+			try {
+				Log::add('Invalid collections configuration: ' . $e->getMessage(), Log::WARNING, 'plg_system_publicmcp');
+			} catch (\Throwable) {
+				// Logging must never break a request.
+			}
 		}
+
+		return $this->collections;
 	}
 
 	/**
