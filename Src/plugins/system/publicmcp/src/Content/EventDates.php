@@ -32,9 +32,10 @@ final class EventDates
 	 * Builds the agenda data of one item.
 	 *
 	 * Start date, like ContentRepository: `created` / `publish_up` are UTC and become the local date; a
-	 * `field:<name>` value is already a local date, of which the first 10 characters count. Unlike the
-	 * query (which then leaves the item out of `upcoming()`), a field start that is missing, blank,
-	 * `0000-00-00` or not a real date falls back to `created`, so `start_date` is always a date.
+	 * `field:<name>` value is already a local date, of which the first 10 characters count. A field
+	 * start that is missing, blank, `0000-00-00` or not a real date gives `start_date` null and an empty
+	 * `when` (no invented date); `upcoming()` leaves such an item out as well. An unknown start source
+	 * throws InvalidArgumentException.
 	 *
 	 * End date: only a real date on or after the start; anything else (empty, `0000-00-00`, garbage,
 	 * before the start) is null.
@@ -44,14 +45,14 @@ final class EventDates
 	 * @param   \DateTimeZone  $tz      Site timezone.
 	 * @param   string         $locale  Locale for the date names, e.g. `nl_NL`.
 	 *
-	 * @return  array{start_date: string, end_date: ?string, start_time: ?string, end_time: ?string, when: string, location: ?string}
+	 * @return  array{start_date: ?string, end_date: ?string, start_time: ?string, end_time: ?string, when: string, location: ?string}
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
 	public static function from(ItemRow $row, EventMapping $m, \DateTimeZone $tz, string $locale): array
 	{
 		$start = self::startDate($row, $m, $tz);
-		$end   = self::endDate($row, $m, $start);
+		$end   = $start !== null ? self::endDate($row, $m, $start) : null;
 		$sTime = self::text($row, $m->startTimeField);
 		$eTime = self::text($row, $m->endTimeField);
 
@@ -60,7 +61,7 @@ final class EventDates
 			'end_date'   => $end,
 			'start_time' => $sTime,
 			'end_time'   => $eTime,
-			'when'       => self::when($start, $end, $sTime, $eTime, $tz, $locale),
+			'when'       => $start === null ? '' : self::when($start, $end, $sTime, $eTime, $tz, $locale),
 			'location'   => self::location($row, $m),
 		];
 	}
@@ -70,18 +71,18 @@ final class EventDates
 	 * @param   EventMapping   $m    The mapping.
 	 * @param   \DateTimeZone  $tz   Site timezone.
 	 *
-	 * @return  string  Local date.
+	 * @return  string|null  Local date; null for an unusable field start.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
-	private static function startDate(ItemRow $row, EventMapping $m, \DateTimeZone $tz): string
+	private static function startDate(ItemRow $row, EventMapping $m, \DateTimeZone $tz): ?string
 	{
 		if (str_starts_with($m->startSource, 'field:')) {
-			$date = self::localDate(self::first($row->fieldValues[substr($m->startSource, 6)] ?? null));
+			return self::localDate(self::first($row->fieldValues[substr($m->startSource, 6)] ?? null));
+		}
 
-			if ($date !== null) {
-				return $date;
-			}
+		if ($m->startSource !== 'created' && $m->startSource !== 'publish_up') {
+			throw new \InvalidArgumentException('Unknown start source ' . $m->startSource . '.');
 		}
 
 		$utc = $m->startSource === 'publish_up' && $row->publishUp !== null && $row->publishUp !== '' ? $row->publishUp : $row->created;

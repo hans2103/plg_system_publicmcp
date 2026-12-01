@@ -117,6 +117,13 @@ try {
 	$fx->fieldValue($edate, $fNoStart, $day(1));
 	$byFieldEnd = new Collection('fixture_byfield_end', 'F', '', 'events', [$byFld['id']], false, [], [], new EventMapping('field:' . $start, $edate, null, null, []));
 	check('field start: no start value but a valid end date is not listed', $ids($repo->upcoming($byFieldEnd, $day(0), null, [], 20, 0)->items), [$fToday, $fTomorrow]);
+	$fZero = $fx->article('field-zero-start-with-end', $byFld['id'], ['created' => $at(-3, '12:00:00')]);
+	$fx->fieldValue($start, $fZero, '0000-00-00 00:00:00');
+	$fx->fieldValue($edate, $fZero, $day(5));
+	$fBad = $fx->article('field-feb30-start', $byFld['id'], ['created' => $at(-3, '12:00:00')]);
+	$fx->fieldValue($start, $fBad, 'ooit');
+	$fx->fieldValue($edate, $fBad, $day(5));
+	check('field start 0000-00-00 or garbage with a future end date is not listed', array_intersect([$fZero, $fBad], $ids($repo->upcoming($byFieldEnd, $day(0), null, [], 20, 0)->items)), []);
 	check('field start value is in fieldValues', $repo->find([$byField], $fToday)?->fieldValues[$start] ?? null, $day(0) . ' 00:00:00');
 
 	echo "\nEnd-date field must be public and assigned\n";

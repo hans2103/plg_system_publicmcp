@@ -412,12 +412,14 @@ final class ContentRepository
 			return null;
 		}
 
-		// The first ten characters of the field value: a local date, compared as text.
+		// The first ten characters of the field value: a local date, compared as text. A '0000-00-00'
+		// (or other non-date) start yields NULL, so the item is never listed.
 		return fn (): string => '(SELECT MIN(' . $this->datePart('fs.value') . ') FROM ' . $this->db->quoteName('#__fields_values', 'fs')
 			. ' WHERE ' . $this->db->quoteName('fs.item_id') . ' = ' . $query->castAs('CHAR', $this->db->quoteName('a.id'))
 			. ' AND ' . $this->db->quoteName('fs.field_id') . ' IN (' . implode(',', $query->bindArray($ids)) . ')'
 			. ' AND ' . $this->fieldAssigned($this->db->quoteName('fs.field_id'), 'c')
-			. ' AND ' . $this->datePart('fs.value') . $query->regexp($this->param($query, self::DATE_REGEXP)) . ')';
+			. ' AND ' . $this->datePart('fs.value') . $query->regexp($this->param($query, self::DATE_REGEXP))
+			. ' AND ' . $this->datePart('fs.value') . ' > ' . $this->param($query, '0000-00-00') . ')';
 	}
 
 	/**

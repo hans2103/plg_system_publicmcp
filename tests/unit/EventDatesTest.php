@@ -30,10 +30,21 @@ check('publish_up is used', $run($row('2026-01-01 10:00:00', '2026-03-10 23:30:0
 check('publish_up null falls back to created', $run($row('2026-01-01 10:00:00', null), $map('publish_up'))['start_date'], '2026-01-01');
 check('field start: first 10 chars, no timezone shift', $run($row('2026-01-01 10:00:00', null, ['datum' => '2026-02-14 23:30:00']), $map('field:datum'))['start_date'], '2026-02-14');
 check('field start as list uses first value', $run($row('2026-01-01 10:00:00', null, ['datum' => ['2026-05-01', '2026-06-01']]), $map('field:datum'))['start_date'], '2026-05-01');
-check('field start 0000-00-00 falls back to created', $run($row('2026-01-05 10:00:00', null, ['datum' => '0000-00-00']), $map('field:datum'))['start_date'], '2026-01-05');
-check('field start invalid falls back to created', $run($row('2026-01-05 10:00:00', null, ['datum' => 'kapot']), $map('field:datum'))['start_date'], '2026-01-05');
-check('field start 2026-02-30 falls back to created', $run($row('2026-01-05 10:00:00', null, ['datum' => '2026-02-30']), $map('field:datum'))['start_date'], '2026-01-05');
-check('field start missing falls back to created', $run($row('2026-01-05 10:00:00'), $map('field:datum'))['start_date'], '2026-01-05');
+
+foreach (['0000-00-00' => '0000-00-00', 'garbage' => 'kapot', '2026-02-30' => '2026-02-30', 'blank' => ''] as $why => $v) {
+	$r = $run($row('2026-01-05 10:00:00', null, ['datum' => $v, 'edate' => '2026-09-01']), $map('field:datum'));
+	check("field start $why: no invented date", [$r['start_date'], $r['end_date'], $r['when']], [null, null, '']);
+}
+check('field start missing: null, no created fallback', $run($row('2026-01-05 10:00:00'), $map('field:datum'))['start_date'], null);
+$thrown = false;
+
+try {
+	$run($row(), $map('bogus'));
+} catch (\InvalidArgumentException) {
+	$thrown = true;
+}
+
+check('unknown start source throws', $thrown, true);
 
 // End date (Review Focus 3).
 $end = static fn (mixed $v) => $run($row('2026-02-14 12:00:00', null, $v === null ? [] : ['edate' => $v]), $map())['end_date'];
