@@ -49,7 +49,7 @@ bash tests/integration/run.sh      # DB integration tests in ddev (PUBLICMCP_JOO
 
 Each unit test is a standalone script that includes `tests/bootstrap.php` (autoloader, `check()`, `finish()`) and exits non-zero on failure. `tests/stubs/joomla.php` gives the plugin class minimal Joomla parent classes so it loads without Joomla.
 
-Updating the bundled library: `cd Src/plugins/system/publicmcp && composer update --no-dev && rm -rf vendor/bin`, run the tests, commit `vendor/` and `composer.lock`.
+Updating the bundled library: `cd Src/plugins/system/publicmcp && composer update --no-dev && rm -rf vendor/bin vendor/*/*/{.github,bin,CONDUCT.md,phpcs.xml.dist,phpstan.neon.dist,psalm.xml}`, run the tests, commit `vendor/` and `composer.lock`.
 
 ## Branch Strategy
 

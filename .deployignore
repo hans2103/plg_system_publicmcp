@@ -12,3 +12,10 @@
 *vendor/*/tests/*
 *vendor/*/docs/*
 *vendor/bin/*
+# Ontwikkelbestanden van gebundelde libraries: CI, CLI, linters, gedragscode.
+*vendor/*/.github/*
+*vendor/*/bin/*
+*vendor/*/phpstan.neon.dist
+*vendor/*/phpcs.xml.dist
+*vendor/*/psalm.xml
+*vendor/*/CONDUCT.md

@@ -10,6 +10,7 @@
 
 declare(strict_types=1);
 
+use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Language\Text;
@@ -73,5 +74,32 @@ class Pkg_PublicmcpInstallerScript
 		}
 
 		return true;
+	}
+
+	/**
+	 * Removes the plugin's cache groups (tool results, rate-limit counters, log markers) on uninstall.
+	 * The log file administrator/logs/plg_system_publicmcp.php stays: it belongs to the operator.
+	 *
+	 * @param   InstallerAdapter  $parent  The class calling this method
+	 *
+	 * @return  void
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function uninstall(InstallerAdapter $parent): void
+	{
+		foreach (['plg_system_publicmcp', 'plg_system_publicmcp_rate', 'plg_system_publicmcp_log'] as $group)
+		{
+			try
+			{
+				Factory::getContainer()->get(CacheControllerFactoryInterface::class)
+					->createCacheController('output', ['defaultgroup' => $group, 'caching' => true])
+					->clean($group);
+			}
+			catch (\Throwable $e)
+			{
+				// A cache that cannot be cleaned must never block the uninstall.
+			}
+		}
 	}
 }
