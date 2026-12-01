@@ -400,6 +400,15 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	{
 		$this->loadLanguage();
 
+		// Field labels and option texts may be language constants (of com_fields or the site's overrides).
+		try {
+			$language = $this->getApplication()->getLanguage();
+			$language->load('com_fields', JPATH_ADMINISTRATOR);
+			$language->load('com_content', JPATH_SITE);
+		} catch (\Throwable $e) {
+			self::log('Loading field languages failed', $e);
+		}
+
 		$collections = $this->collections();
 		$server      = new McpServer(
 			trim((string) $this->params->get('server_name', '')) ?: 'Public MCP',
@@ -493,7 +502,8 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			Uri::root(),
 			$collections,
 			$tz,
-			str_replace('-', '_', $language)
+			str_replace('-', '_', $language),
+			static fn (string $text): string => Text::_($text)
 		);
 
 		$context = new ToolContext(

@@ -83,6 +83,35 @@ final class TextRenderer
 			}
 		}
 
+		return $this->convert($html);
+	}
+
+	/**
+	 * A piece of HTML outside the article text (an editor custom field) as Markdown: plugin tags
+	 * removed, sanitised and converted like the article text. Content plugins never run here.
+	 *
+	 * @param   string  $html  The HTML.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function htmlToMarkdown(string $html): string
+	{
+		return $this->convert($this->stripTags($html));
+	}
+
+	/**
+	 * Sanitises and converts HTML whose plugin tags are already handled.
+	 *
+	 * @param   string  $html  The HTML.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function convert(string $html): string
+	{
 		$html = $this->sanitise($html);
 
 		if (trim($html) === '') {
@@ -251,7 +280,12 @@ final class TextRenderer
 			$url = $decoded;
 		}
 
-		$url = preg_replace('/[\x00-\x20\x7f]+/u', '', $url) ?? '';
+		$url = preg_replace('/[\x00-\x20\x7f]+/u', '', $url);
+
+		// A regex failure (invalid UTF-8) proves nothing about the scheme: fail closed.
+		if ($url === null) {
+			return false;
+		}
 
 		// Relative only when no colon comes before the first / ? or #.
 		if (preg_match('/^[^\/?#:]*(?:[\/?#]|$)/', $url) === 1) {

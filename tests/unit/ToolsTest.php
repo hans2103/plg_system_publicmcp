@@ -379,4 +379,28 @@ check('subfolder root: relative uses the root', ItemPresenter::absolutise('[a](x
 check('angle-bracket target', ItemPresenter::absolutise('[a](</x y>)', 'https://h.example/'), '[a](<https://h.example/x y>)');
 check('bad root leaves the text', ItemPresenter::absolutise('[a](/x)', 'nope'), '[a](/x)');
 
+// Exposed field values made readable (I4).
+$tr      = static fn (string $t): string => ['PLG_X_LABEL_SOLD' => 'Uitverkocht', 'JYES' => 'Ja'][$t] ?? $t;
+$p4      = new ItemPresenter($render, $url, 'https://www.example.org/', $collections, $tz, 'nl_NL', $tr);
+$radio   = ['type' => 'radio', 'params' => ['options' => ['options0' => ['name' => 'JYES', 'value' => 'ja'], 'options1' => ['name' => 'Nee', 'value' => 'nee']]]];
+check('radio: option text, translated', $p4->fieldValue('ja', $radio), 'Ja');
+check('radio: unknown value stays', $p4->fieldValue('misschien', $radio), 'misschien');
+check('checkboxes: each option text', $p4->fieldValue(['ja', 'nee'], ['type' => 'checkboxes'] + ['params' => $radio['params']]), ['Ja', 'Nee']);
+check('calendar without time: local date from UTC', $p4->fieldValue('2023-01-25 23:00:00', ['type' => 'calendar', 'params' => ['showtime' => 0]]), '2023-01-26');
+check('calendar with showtime: local date and time', $p4->fieldValue('2026-01-30 16:02:06', ['type' => 'calendar', 'params' => ['showtime' => 1]]), '2026-01-30 17:02');
+check('editor: Markdown with absolute links', $p4->fieldValue('<p>Zie <a href="/kaarten">kaarten</a> {loadposition x}</p>', ['type' => 'editor', 'params' => []]), 'Zie [kaarten](https://www.example.org/kaarten)');
+check('media (J4 JSON): absolute image URL', $p4->fieldValue('{"imagefile":"images\/affiche.jpg#joomlaImage:\/\/local-images\/affiche.jpg?width=800&height=600","alt_text":"Affiche"}', ['type' => 'media', 'params' => []]), 'https://www.example.org/images/affiche.jpg');
+check('media (plain path): absolute image URL', $p4->fieldValue('images/a.png', ['type' => 'media', 'params' => []]), 'https://www.example.org/images/a.png');
+check('media with a javascript: URL is omitted', $p4->fieldValue('javascript:alert(1)', ['type' => 'media', 'params' => []]), null);
+check('imagelist: URL in its directory', $p4->fieldValue('logo.png', ['type' => 'imagelist', 'params' => ['directory' => 'logos']]), 'https://www.example.org/images/logos/logo.png');
+check('imagelist -1 (none): omitted', $p4->fieldValue('-1', ['type' => 'imagelist', 'params' => []]), null);
+check('user field: omitted', $p4->fieldValue('42', ['type' => 'user', 'params' => []]), null);
+check('subform: omitted', $p4->fieldValue('{"row0":{"field1":"x"}}', ['type' => 'subform', 'params' => []]), null);
+check('unknown type with JSON: never raw JSON', $p4->fieldValue('{"a":1}', ['type' => 'sometype', 'params' => []]), null);
+check('text: trimmed as is', $p4->fieldValue('  5 euro ', ['type' => 'text', 'params' => []]), '5 euro');
+check('no meta: text', $p4->fieldValue('5 euro', null), '5 euro');
+check('blank: null', $p4->fieldValue('  ', ['type' => 'text', 'params' => []]), null);
+$soldRow = new ItemRow(30, 'Bal', 'bal', 15, '*', '', '', '2026-12-07 10:00:00', null, '2026-12-07 10:00:00', '', ['prijs' => 'ja'], [], ['agenda'], ['prijs' => $radio]);
+check('detail: label translated, option text as value', (array) $p4->detail($soldRow, ['prijs' => 'PLG_X_LABEL_SOLD'])['fields'], ['Uitverkocht' => 'Ja']);
+
 finish('ToolsTest');

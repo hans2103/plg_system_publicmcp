@@ -111,4 +111,15 @@ check('summary is plain text', $plain()->summary($row('<h2>Kop</h2><p>met <a hre
 check('summary custom limit', $plain()->summary($row('<p>een twee drie vier</p>'), 8), 'een twee…');
 check('summary of nothing is empty', $plain()->summary($row()), '');
 
+// htmlToMarkdown (editor fields): same pipeline, no content plugins.
+check('htmlToMarkdown strips plugin tags and converts', $plain()->htmlToMarkdown('<p>Prijs {loadposition x}<strong>5 euro</strong></p>'), 'Prijs **5 euro**');
+check('htmlToMarkdown drops unsafe links', $plain()->htmlToMarkdown('<a href="javascript:alert(1)">x</a>'), 'x');
+check('htmlToMarkdown of nothing is empty', $plain()->htmlToMarkdown('  '), '');
+
+// isSafeUrl fails closed when the regex fails on invalid UTF-8 (M2).
+$isSafe = new ReflectionMethod(TextRenderer::class, 'isSafeUrl');
+check('invalid UTF-8 URL is unsafe', $isSafe->invoke($plain(), "java\xffscript:alert(1)"), false);
+check('invalid UTF-8 relative-looking URL is unsafe too', $isSafe->invoke($plain(), "/x\xff"), false);
+check('valid relative URL is still safe', $isSafe->invoke($plain(), '/agenda'), true);
+
 finish('TextRenderer');

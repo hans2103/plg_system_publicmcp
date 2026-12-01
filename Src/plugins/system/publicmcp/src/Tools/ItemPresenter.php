@@ -18,6 +18,7 @@ namespace HKweb\Plugin\System\PublicMcp\Tools;
 
 use HKweb\Plugin\System\PublicMcp\Config\Collection;
 use HKweb\Plugin\System\PublicMcp\Content\EventDates;
+use HKweb\Plugin\System\PublicMcp\Content\FieldFormat;
 use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
 use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
 
@@ -32,6 +33,9 @@ final class ItemPresenter
 	/** @var  callable(ItemRow): string */
 	private $url;
 
+	/** @var  callable(string): string */
+	private $translate;
+
 	/**
 	 * @param   TextRenderer               $renderer     Article text to Markdown.
 	 * @param   callable                   $url          fn(ItemRow): string, the absolute SEF URL of the article.
@@ -39,6 +43,8 @@ final class ItemPresenter
 	 * @param   array<string, Collection>  $collections  The configured collections by name.
 	 * @param   \DateTimeZone              $tz           Site timezone.
 	 * @param   string                     $locale       ICU locale for the "when" line, e.g. nl_NL.
+	 * @param   callable|null              $translate    fn(string): string for field labels and option texts
+	 *                                                   (Joomla's Text::_); null leaves them as they are.
 	 *
 	 * @since   __DEPLOY_VERSION__
 	 */
@@ -48,9 +54,11 @@ final class ItemPresenter
 		private readonly string $siteRoot,
 		private readonly array $collections,
 		private readonly \DateTimeZone $tz,
-		private readonly string $locale
+		private readonly string $locale,
+		?callable $translate = null
 	) {
-		$this->url = $url;
+		$this->url       = $url;
+		$this->translate = $translate ?? static fn (string $text): string => $text;
 	}
 
 	/**
@@ -92,10 +100,11 @@ final class ItemPresenter
 
 	/**
 	 * The full item: the list item plus `text` (Markdown, relative links made absolute) and `fields`
-	 * (the collection's exposed fields that have a value, keyed by field label; always an object).
+	 * (the collection's exposed fields that have a value, keyed by their translated label; always an
+	 * object). Field values are made readable by type, see fieldValue().
 	 *
 	 * @param   ItemRow               $row     The item.
-	 * @param   array<string, string>  $labels  Field name => label.
+	 * @param   array<string, string>  $labels  Field name => label (may be a language constant).
 	 *
 	 * @return  array<string, mixed>
 	 *
@@ -108,20 +117,14 @@ final class ItemPresenter
 		$fields     = [];
 
 		foreach ($collection?->exposedFields ?? [] as $name) {
-			$value = $row->fieldValues[$name] ?? null;
-
-			if (\is_array($value)) {
-				$value = array_values(array_filter(array_map('trim', $value), static fn (string $v): bool => $v !== ''));
-				$value = $value === [] ? null : $value;
-			} elseif (\is_string($value)) {
-				$value = trim($value) === '' ? null : trim($value);
-			}
+			$value = $this->fieldValue($row->fieldValues[$name] ?? null, $row->fieldMeta[$name] ?? null);
 
 			if ($value === null) {
 				continue;
 			}
 
 			$label = trim($labels[$name] ?? '');
+			$label = $label !== '' ? trim(($this->translate)($label)) : '';
 			$label = $label !== '' ? $label : $name;
 
 			if (isset($fields[$label])) {
@@ -136,6 +139,154 @@ final class ItemPresenter
 		$item['fields'] = (object) $fields;
 
 		return $item;
+	}
+
+	/**
+	 * A stored field value as readable text, by field type:
+	 * - calendar: local date (or local date and time with showtime), converted from UTC;
+	 * - list, radio, checkboxes: the option text instead of the stored value;
+	 * - editor: Markdown through the article-text pipeline, links made absolute;
+	 * - media, imagelist: the absolute URL of the image (omitted when not http(s) or relative);
+	 * - user, usergrouplist, subform, repeatable: omitted (ids or structures, not text);
+	 * - anything else: the trimmed text, but never a raw JSON object or array.
+	 * Null when nothing readable is left.
+	 *
+	 * @param   string|list<string>|null                                $raw   The stored value(s).
+	 * @param   array{type: string, params: array<string, mixed>}|null  $meta  Field type and fieldparams.
+	 *
+	 * @return  string|list<string>|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function fieldValue(string|array|null $raw, ?array $meta): string|array|null
+	{
+		$type   = strtolower($meta['type'] ?? 'text');
+		$params = $meta['params'] ?? [];
+
+		if (\in_array($type, ['user', 'usergrouplist', 'subform', 'repeatable'], true)) {
+			return null;
+		}
+
+		$values = [];
+
+		foreach (\is_array($raw) ? $raw : [$raw] as $one) {
+			$one = $one === null ? '' : trim((string) $one);
+
+			if ($one === '') {
+				continue;
+			}
+
+			$text = match ($type) {
+				'calendar'                       => FieldFormat::localDateTime($one, true, $this->tz, !empty($params['showtime'])),
+				'list', 'radio', 'checkboxes'    => $this->optionText($one, $params),
+				'editor'                         => self::absolutise($this->renderer->htmlToMarkdown($one), $this->siteRoot),
+				'media'                          => $this->imageUrl(self::mediaPath($one)),
+				'imagelist'                      => $one === '-1' ? null : $this->imageUrl(
+					'images/' . trim((string) ($params['directory'] ?? ''), '/') . '/' . $one
+				),
+				default                          => self::isJsonStructure($one) ? null : $one,
+			};
+
+			if ($text !== null && trim($text) !== '') {
+				$values[] = trim($text);
+			}
+		}
+
+		if ($values === []) {
+			return null;
+		}
+
+		return \is_array($raw) ? $values : $values[0];
+	}
+
+	/**
+	 * The (translated) option text of a stored list/radio/checkboxes value; the value itself when no
+	 * option has it.
+	 *
+	 * @param   string                $value   The stored value.
+	 * @param   array<string, mixed>  $params  The fieldparams.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function optionText(string $value, array $params): string
+	{
+		foreach ((array) ($params['options'] ?? []) as $option) {
+			if (\is_array($option) && (string) ($option['value'] ?? '') === $value && trim((string) ($option['name'] ?? '')) !== '') {
+				return ($this->translate)(trim((string) $option['name']));
+			}
+		}
+
+		return $value;
+	}
+
+	/**
+	 * The image path of a media field value: Joomla 4+ stores {"imagefile": "images/x.jpg#joomlaImage://...", ...},
+	 * older values are a plain path. The #joomlaImage suffix is dropped.
+	 *
+	 * @param   string  $value  The stored value.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function mediaPath(string $value): string
+	{
+		$decoded = str_starts_with($value, '{') ? json_decode($value, true) : null;
+		$path    = \is_array($decoded) ? (string) ($decoded['imagefile'] ?? '') : $value;
+		$hash    = strpos($path, '#');
+
+		return trim($hash === false ? $path : substr($path, 0, $hash));
+	}
+
+	/**
+	 * The absolute URL of an image path: relative paths against the site root, http(s) URLs as they
+	 * are; anything else (another scheme, JSON) is null.
+	 *
+	 * @param   string  $path  The path or URL.
+	 *
+	 * @return  string|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function imageUrl(string $path): ?string
+	{
+		if ($path === '' || str_starts_with($path, '{') || str_starts_with($path, '[') || preg_match('/[\s<>"]/', $path) === 1) {
+			return null;
+		}
+
+		if (preg_match('/^([a-z][a-z0-9+.\-]*):/i', $path, $m) === 1) {
+			return \in_array(strtolower($m[1]), ['http', 'https'], true) ? $path : null;
+		}
+
+		if (str_starts_with($path, '//')) {
+			return null;
+		}
+
+		$absolute = self::absolutise('[x](' . $path . ')', $this->siteRoot);
+
+		return preg_match('/^\[x\]\((.+)\)$/', $absolute, $m) === 1 && $m[1] !== $path ? $m[1] : null;
+	}
+
+	/**
+	 * Tells whether a text is a JSON object or array (a structure stored by a field type we do not know).
+	 *
+	 * @param   string  $text  The text.
+	 *
+	 * @return  boolean
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private static function isJsonStructure(string $text): bool
+	{
+		if (!str_starts_with($text, '{') && !str_starts_with($text, '[')) {
+			return false;
+		}
+
+		json_decode($text);
+
+		return json_last_error() === JSON_ERROR_NONE;
 	}
 
 	/**
