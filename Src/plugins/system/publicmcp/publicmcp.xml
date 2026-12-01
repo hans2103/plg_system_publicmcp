@@ -22,6 +22,37 @@
 				<field name="client_ip_header" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_DESC" default="" hint="CF-Connecting-IP" />
 				<field name="allowed_origins" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_DESC" rows="3" default="" />
 			</fieldset>
+
+			<fieldset name="collections" label="PLG_SYSTEM_PUBLICMCP_FIELDSET_COLLECTIONS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELDSET_COLLECTIONS_DESC">
+				<field name="collections" type="subform" label="PLG_SYSTEM_PUBLICMCP_FIELD_COLLECTIONS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_COLLECTIONS_DESC" multiple="true" min="0" layout="joomla.form.field.subform.repeatable">
+					<form>
+						<field name="name" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_NAME_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_NAME_DESC" required="true" pattern="[a-z][a-z0-9_]{0,31}" maxlength="32" />
+						<field name="title" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_TITLE_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_TITLE_DESC" />
+						<field name="description" type="textarea" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_DESCRIPTION_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_DESCRIPTION_DESC" rows="3" />
+						<field name="type" type="list" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_TYPE_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_TYPE_DESC" default="articles">
+							<option value="articles">PLG_SYSTEM_PUBLICMCP_COLLECTION_TYPE_ARTICLES</option>
+							<option value="events">PLG_SYSTEM_PUBLICMCP_COLLECTION_TYPE_EVENTS</option>
+						</field>
+						<field name="categories" type="category" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_CATEGORIES_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_CATEGORIES_DESC" extension="com_content" multiple="true" layout="joomla.form.field.list-fancy-select" />
+						<field name="include_subcategories" type="radio" layout="joomla.form.field.radio.switcher" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_INCLUDE_SUBCATEGORIES_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_INCLUDE_SUBCATEGORIES_DESC" default="0">
+							<option value="0">JNO</option>
+							<option value="1">JYES</option>
+						</field>
+						<field name="exposed_fields" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_EXPOSED_FIELDS_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_EXPOSED_FIELDS_DESC" />
+						<field name="tag_groups" type="tag" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_TAG_GROUPS_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_TAG_GROUPS_DESC" mode="nested" multiple="true" custom="deny" showon="type:events" />
+						<field name="start_source" type="list" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_SOURCE_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_SOURCE_DESC" default="created" showon="type:events">
+							<option value="created">PLG_SYSTEM_PUBLICMCP_COLLECTION_START_SOURCE_CREATED</option>
+							<option value="publish_up">PLG_SYSTEM_PUBLICMCP_COLLECTION_START_SOURCE_PUBLISH_UP</option>
+							<option value="field">PLG_SYSTEM_PUBLICMCP_COLLECTION_START_SOURCE_FIELD</option>
+						</field>
+						<field name="start_field" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_FIELD_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_FIELD_DESC" showon="type:events[AND]start_source:field" />
+						<field name="end_date_field" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_END_DATE_FIELD_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_END_DATE_FIELD_DESC" showon="type:events" />
+						<field name="start_time_field" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_TIME_FIELD_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_START_TIME_FIELD_DESC" showon="type:events" />
+						<field name="end_time_field" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_END_TIME_FIELD_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_END_TIME_FIELD_DESC" showon="type:events" />
+						<field name="location_fields" type="text" label="PLG_SYSTEM_PUBLICMCP_COLLECTION_LOCATION_FIELDS_LABEL" description="PLG_SYSTEM_PUBLICMCP_COLLECTION_LOCATION_FIELDS_DESC" showon="type:events" />
+					</form>
+				</field>
+			</fieldset>
 		</fields>
 	</config>
 

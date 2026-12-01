@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: collections in the settings: `Config/` (Collection, EventMapping, CollectionConfig), subform `collections` in the manifest (issue #000)
 - 2026-12-01: `/mcp` guarded by `Endpoint` (failures -> JSON-RPC -32603, HTTP 500); rate limiter fails open, IPv6 per /64; version from manifest; site origin from Uri::root() (issue #000)
 - 2026-12-01: HTTP transport and `/mcp` route with per-IP rate limit; plugin params added (issue #000)
 - 2026-12-01: Protocol core is dual-era: MCP 2026-07-28 (stateless, `server/discover`) next to legacy `initialize` (issue #000)
@@ -9,7 +10,7 @@
 - 2026-12-01: page created with the scaffold: installable package with an empty system plugin (issue #000)
 
 Last updated: 2026-12-01
-Verified against: 592b0d5
+Verified against: 9c6fdc8
 Covers:
 - package.xml
 - package_script.php
@@ -45,3 +46,10 @@ Covers:
 - Rate limit: fixed one-minute window per IP in Joomla cache group `plg_system_publicmcp_rate` (caching forced on); over the limit -> 429, `Retry-After: 60`, error `-32000`. IP from param `client_ip_header` (valid IP only) else `REMOTE_ADDR`. Params: `server_name`, `server_description`, `max_results` (20), `cache_minutes` (5), `rate_limit_per_minute` (60), `client_ip_header`, `allowed_origins`.
 - Until the tools exist the server lists none.
 - `Endpoint` wraps limiter + serve in try/catch(\Throwable): any failure answers 500 with JSON-RPC `-32603` (no exception text). `RateLimiter` fails open when its storage throws and counts IPv6 per /64 (IPv4-mapped as IPv4). Site origin comes from `Uri::root()`, server version from `publicmcp.xml`.
+
+## Collections (`src/Config/`)
+
+- Joomla-free, unit-tested in `tests/unit/CollectionConfigTest.php`. `CollectionConfig::fromParams()` takes the `collections` param (Joomla keys the subform rows `collections0`, `collections1`, ...; rows may be arrays or stdClass) and returns `array<name, Collection>`.
+- Throws `InvalidArgumentException` for a duplicate name, a name outside `^[a-z][a-z0-9_]{0,31}$`, a type other than `articles`/`events`, or an `events` collection without valid `start_source` (`created`, `publish_up`, or `field` plus `start_field`, stored as `field:<name>`). `articles` ignore the event settings (`event` is null).
+- Category and tag ids become unique positive ints; `exposed_fields` and `location_fields` are comma lists (trimmed, empties dropped); empty optional event fields become null. Title falls back to the name.
+- Manifest: subform `collections` (inline `<form>`), event fields use `showon="type:events"`. `PublicMcp::collections()` returns the parsed set, or `[]` on an invalid config (never throws); no tool uses it yet.

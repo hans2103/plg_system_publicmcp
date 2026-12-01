@@ -16,6 +16,8 @@ namespace HKweb\Plugin\System\PublicMcp\Extension;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use HKweb\Plugin\System\PublicMcp\Config\Collection;
+use HKweb\Plugin\System\PublicMcp\Config\CollectionConfig;
 use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
 use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
@@ -90,6 +92,25 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 		);
 
 		$this->send($app, $endpoint->run());
+	}
+
+	/**
+	 * Returns the configured collections, keyed by name; an invalid configuration yields none (never throws).
+	 *
+	 * @return  array<string, Collection>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function collections(): array
+	{
+		// The Registry may hold the subform as stdClass; normalise to arrays.
+		$param = json_decode((string) json_encode($this->params->get('collections', [])), true);
+
+		try {
+			return CollectionConfig::fromParams(\is_array($param) ? $param : []);
+		} catch (\InvalidArgumentException) {
+			return [];
+		}
 	}
 
 	/**
