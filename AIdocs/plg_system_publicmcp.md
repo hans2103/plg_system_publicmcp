@@ -1,6 +1,7 @@
 # Package and system plugin: publicmcp
 
 ### History
+- 2026-12-01: `/mcp` guarded by `Endpoint` (failures -> JSON-RPC -32603, HTTP 500); rate limiter fails open, IPv6 per /64; version from manifest; site origin from Uri::root() (issue #000)
 - 2026-12-01: HTTP transport and `/mcp` route with per-IP rate limit; plugin params added (issue #000)
 - 2026-12-01: Protocol core is dual-era: MCP 2026-07-28 (stateless, `server/discover`) next to legacy `initialize` (issue #000)
 - 2026-12-01: Protocol/ added: JSON-RPC and MCP core without Joomla (issue #000)
@@ -43,3 +44,4 @@ Covers:
 - Order in `Transport::handle`: Origin (foreign/`null` -> 403; absent, site origin or `allowed_origins` pass), OPTIONS -> 204 `Allow: POST, OPTIONS`, other non-POST -> 405 `Allow: POST`, body over 64 KiB -> 413, then era. Legacy and batches go through `McpServer::handle()` (200 for JSON-RPC errors, 202 for notifications). Modern: version (-32022, 400), then `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` for `tools/call` (`=?base64?..?=` decoded) (-32020, 400); dispatch via `handleMessage()`; -32601 -> 404, -32600 -> 400. `Mcp-Session-Id`/`Last-Event-ID` are ignored; no session id is ever sent.
 - Rate limit: fixed one-minute window per IP in Joomla cache group `plg_system_publicmcp_rate` (caching forced on); over the limit -> 429, `Retry-After: 60`, error `-32000`. IP from param `client_ip_header` (valid IP only) else `REMOTE_ADDR`. Params: `server_name`, `server_description`, `max_results` (20), `cache_minutes` (5), `rate_limit_per_minute` (60), `client_ip_header`, `allowed_origins`.
 - Until the tools exist the server lists none.
+- `Endpoint` wraps limiter + serve in try/catch(\Throwable): any failure answers 500 with JSON-RPC `-32603` (no exception text). `RateLimiter` fails open when its storage throws and counts IPv6 per /64 (IPv4-mapped as IPv4). Site origin comes from `Uri::root()`, server version from `publicmcp.xml`.

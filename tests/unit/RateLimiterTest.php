@@ -46,4 +46,21 @@ check('a corrupt stored value counts as empty', $limiter->allow('1.1.1.1', 100),
 $limiter = $make(0);
 check('limit 0 disables the limiter', $limiter->allow('1.1.1.1', 100), true);
 
+$limiter = new RateLimiter(static function (string $key): ?array {
+	throw new \RuntimeException('cache down');
+}, static function (): void {
+}, 1);
+check('throwing load fails open', $limiter->allow('1.1.1.1', 100), true);
+$limiter = new RateLimiter(static fn (string $key): ?array => null, static function (): void {
+	throw new \RuntimeException('cache down');
+}, 1);
+check('throwing store fails open', $limiter->allow('1.1.1.1', 100), true);
+
+$limiter = $make(1);
+check('IPv6: first', $limiter->allow('2001:db8:1:2:aaaa::1', 3000), true);
+check('IPv6: same /64 shares the bucket', $limiter->allow('2001:db8:1:2:bbbb::9', 3000), false);
+check('IPv6: other /64 is separate', $limiter->allow('2001:db8:1:3::1', 3000), true);
+$limiter = $make(1);
+check('IPv4-mapped IPv6 counts as IPv4', [$limiter->allow('1.2.3.4', 10), $limiter->allow('::ffff:1.2.3.4', 10)], [true, false]);
+
 finish('RateLimiterTest');

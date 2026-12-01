@@ -16,10 +16,10 @@ namespace HKweb\Plugin\System\PublicMcp\Extension;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
 use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
 use HKweb\Plugin\System\PublicMcp\Http\Transport;
-use HKweb\Plugin\System\PublicMcp\Protocol\JsonRpc;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Factory;
@@ -84,37 +84,68 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			return;
 		}
 
-		$limiter = $this->rateLimiter();
+		$endpoint = new Endpoint(
+			fn (): bool => $this->rateLimiter()->allow($this->clientIp(), time()),
+			fn (): HttpResponse => $this->serve()
+		);
 
-		if (!$limiter->allow($this->clientIp(), time())) {
-			$this->send($app, new HttpResponse(
-				429,
-				['Content-Type' => 'application/json', 'Cache-Control' => 'no-store', 'Retry-After' => '60'],
-				JsonRpc::encode(JsonRpc::error(null, -32000, 'Rate limit exceeded; retry in 60 seconds'))
-			));
-		}
+		$this->send($app, $endpoint->run());
+	}
 
+	/**
+	 * Builds the server and transport and handles the current request.
+	 *
+	 * @return  HttpResponse
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function serve(): HttpResponse
+	{
+		// Until the tools arrive (task 8) the list is empty.
 		$server = new McpServer(
 			trim((string) $this->params->get('server_name', '')) ?: 'Public MCP',
-			'26.49.0',
+			$this->pluginVersion(),
 			trim((string) $this->params->get('server_description', ''))
-			// Until the tools arrive (task 8) the list is empty.
 		);
 
 		$allowed = preg_split('/\R/', (string) $this->params->get('allowed_origins', '')) ?: [];
 		$allowed = array_values(array_filter(array_map(static fn (string $o): string => rtrim(trim($o), '/'), $allowed)));
 
-		$transport = new Transport(
-			$server,
-			$allowed,
-			Uri::getInstance()->toString(['scheme', 'host', 'port'])
-		);
+		$transport = new Transport($server, $allowed, $this->siteOrigin());
 
-		$this->send($app, $transport->handle(
+		return $transport->handle(
 			(string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
 			$this->requestHeaders(),
 			(string) file_get_contents('php://input', false, null, 0, Transport::MAX_BODY + 1)
-		));
+		);
+	}
+
+	/**
+	 * Returns the origin (scheme://host[:port]) of the configured site root, not of the request Host header.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function siteOrigin(): string
+	{
+		$root = new Uri(Uri::root());
+
+		return $root->toString(['scheme', 'host', 'port']);
+	}
+
+	/**
+	 * Reads the plugin version from its manifest.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function pluginVersion(): string
+	{
+		$xml = @simplexml_load_file(\dirname(__DIR__, 2) . '/publicmcp.xml');
+
+		return $xml !== false && (string) $xml->version !== '' ? (string) $xml->version : '0.0.0';
 	}
 
 	/**

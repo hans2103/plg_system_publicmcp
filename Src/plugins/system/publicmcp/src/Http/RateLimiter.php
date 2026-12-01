@@ -58,21 +58,52 @@ final class RateLimiter
 			return true;
 		}
 
-		$key    = 'ip_' . hash('sha256', $ip);
+		$key    = 'ip_' . hash('sha256', $this->bucketOf($ip));
 		$window = intdiv($now, 60);
-		$stored = ($this->load)($key);
-		$count  = 0;
 
-		if (\is_array($stored) && ($stored['window'] ?? null) === $window && \is_int($stored['count'] ?? null)) {
-			$count = $stored['count'];
+		// A broken cache must never lock visitors out: fail open.
+		try {
+			$stored = ($this->load)($key);
+			$count  = 0;
+
+			if (\is_array($stored) && ($stored['window'] ?? null) === $window && \is_int($stored['count'] ?? null)) {
+				$count = $stored['count'];
+			}
+
+			if ($count >= $this->perMinute) {
+				return false;
+			}
+
+			($this->store)($key, ['window' => $window, 'count' => $count + 1]);
+		} catch (\Throwable) {
+			return true;
 		}
-
-		if ($count >= $this->perMinute) {
-			return false;
-		}
-
-		($this->store)($key, ['window' => $window, 'count' => $count + 1]);
 
 		return true;
+	}
+
+	/**
+	 * Returns the string a client is counted under: the address for IPv4, the /64 prefix for IPv6.
+	 *
+	 * @param   string  $ip  The client IP address.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function bucketOf(string $ip): string
+	{
+		$packed = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? inet_pton($ip) : false;
+
+		if ($packed === false || \strlen($packed) !== 16) {
+			return $ip;
+		}
+
+		// An IPv4-mapped address (::ffff:a.b.c.d) counts as that IPv4 address.
+		if (str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+			return (string) inet_ntop(substr($packed, 12));
+		}
+
+		return 'v6:' . bin2hex(substr($packed, 0, 8));
 	}
 }
