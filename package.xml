@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="package" method="upgrade">
+	<name>Public MCP</name>
+	<packagename>publicmcp</packagename>
+	<author>Hans Kuijpers</author>
+	<creationDate>2026-12-01</creationDate>
+	<copyright>Copyright (C) 2026 HKweb. All rights reserved.</copyright>
+	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+	<authorEmail>info@hkweb.nl</authorEmail>
+	<authorUrl>https://hkweb.nl</authorUrl>
+	<version>26.49.0</version>
+	<description>PKG_PUBLICMCP_XML_DESCRIPTION</description>
+
+	<languages folder="language">
+		<language tag="en-GB">en-GB/pkg_publicmcp.sys.ini</language>
+		<language tag="nl-NL">nl-NL/pkg_publicmcp.sys.ini</language>
+	</languages>
+
+	<scriptfile>package_script.php</scriptfile>
+
+	<files>
+		<file type="plugin" id="publicmcp" group="system">plg_system_publicmcp.zip</file>
+	</files>
+</extension>
