@@ -6,7 +6,7 @@ Verified documentation for AI assistants. Read this index first, then the page f
 
 | Page | Covers |
 |---|---|
-| [plg_system_publicmcp](plg_system_publicmcp.md) | The package (`package.xml`, `package_script.php`, `package.sh`, package language) and the system plugin scaffold. |
+| [plg_system_publicmcp](plg_system_publicmcp.md) | The package (`package.xml`, `package_script.php`, `package.sh`, package language) and the system plugin (protocol, HTTP, content, tools, cache). |
 
 ## Keeping the pages true
 
