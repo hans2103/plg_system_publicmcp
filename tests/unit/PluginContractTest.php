@@ -31,6 +31,11 @@ foreach (['nl-NL', 'en-GB'] as $lang) {
 	$ini = (string) file_get_contents(PLUGIN_DIR . "/language/$lang/plg_system_publicmcp.ini");
 	check("$lang has allowlist strings", str_contains($ini, 'FIELD_ALLOWED_CONTENT_PLUGINS_LABEL=') && str_contains($ini, 'FIELD_ALLOWED_CONTENT_PLUGINS_DESC='), true);
 }
+check('manifest has server_registry_name, empty default', [\in_array('server_registry_name', $names, true), (string) ($manifest->xpath('//field[@name="server_registry_name"]')[0]['default'] ?? 'x')], [true, '']);
+foreach (['nl-NL', 'en-GB'] as $lang) {
+	$ini = (string) file_get_contents(PLUGIN_DIR . "/language/$lang/plg_system_publicmcp.ini");
+	check("$lang has registry name strings", str_contains($ini, 'FIELD_SERVER_REGISTRY_NAME_LABEL=') && str_contains($ini, 'FIELD_SERVER_REGISTRY_NAME_DESC='), true);
+}
 check('allowlist parsing', PublicMcp::parsePluginNames("emailcloak, Foo_bar\n../evil\nemailcloak  x y!"), ['emailcloak', 'foo_bar', 'x']);
 check('allowlist empty', PublicMcp::parsePluginNames(''), []);
 check('prepare event name', PublicMcp::PREPARE_EVENT, 'onPublicMcpPrepareArticleText');

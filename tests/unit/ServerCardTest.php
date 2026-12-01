@@ -34,6 +34,22 @@ $card = ServerCard::build('', 'd', '1', 'https://oeteldonk-cr.ddev.site/mcp');
 check('card: empty name falls back', $card['title'], 'Public MCP');
 check('card: ddev host', $card['name'], 'site.ddev.oeteldonk-cr/mcp');
 
+// Configured registry name
+check('name: valid configured one wins', ServerCard::build('X', 'd', '1', 'https://www.oeteldonk.org/mcp', 'org.oeteldonk/mcp')['name'], 'org.oeteldonk/mcp');
+check('name: invalid configured one falls back to derived', ServerCard::build('X', 'd', '1', 'https://www.oeteldonk.org/mcp', 'no slash')['name'], 'org.oeteldonk.www/mcp');
+check('name: empty configured one falls back to derived', ServerCard::build('X', 'd', '1', 'https://www.oeteldonk.org/mcp', '')['name'], 'org.oeteldonk.www/mcp');
+foreach (['a/b' => true, 'org.x/mcp' => true, 'org.x/m_c.1-2' => true, 'a b/c' => false, 'x/y/z' => false, '/mcp' => false, 'org.x/' => false, 'ab' => false, str_repeat('a', 200) . '/b' => false] as $n => $ok) {
+	check("isValidName '" . substr((string) $n, 0, 20) . "'", ServerCard::isValidName((string) $n), $ok);
+}
+
+// Unusable host: derived is null, the card gets a schema-valid fallback
+check('derived: no host', ServerCard::derivedName('/mcp'), null);
+check('derived: garbage host', ServerCard::derivedName('https:///mcp'), null);
+check('derived: ok', ServerCard::derivedName('https://www.oeteldonk.org/mcp'), 'org.oeteldonk.www/mcp');
+$card = ServerCard::build('X', 'd', '1', '/mcp');
+check('no host: fallback name', $card['name'], ServerCard::FALLBACK_NAME);
+check('no host: fallback is valid', ServerCard::isValidName($card['name']), true);
+
 // Path
 check('path: root', ServerCard::isCardPath('/.well-known/mcp/server-card.json', ''), true);
 check('path: trailing slash is not the card', ServerCard::isCardPath('/.well-known/mcp/server-card.json/', ''), false);
@@ -46,12 +62,13 @@ $r = ServerCard::respond('GET', ['name' => 'a/b', 'é' => '/']);
 check('GET: 200', $r->status, 200);
 check('GET: content type', $r->headers['Content-Type'], 'application/json');
 check('GET: cache control', $r->headers['Cache-Control'], 'public, max-age=3600');
+check('GET: Vary Host', $r->headers['Vary'], 'Host');
 check('GET: valid JSON, unescaped slashes', json_decode($r->body, true)['é'], '/');
 check('GET: slashes unescaped in body', str_contains($r->body, '\\/'), false);
 
 $r = ServerCard::respond('HEAD', ['a' => 1]);
 check('HEAD: 200 empty body', [$r->status, $r->body], [200, '']);
-check('HEAD: same headers', $r->headers['Cache-Control'], 'public, max-age=3600');
+check('HEAD: same headers', [$r->headers['Cache-Control'], $r->headers['Vary']], ['public, max-age=3600', 'Host']);
 
 foreach (['POST', 'PUT', 'DELETE'] as $m) {
 	$r = ServerCard::respond($m, ['a' => 1]);

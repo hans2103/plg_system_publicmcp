@@ -8,6 +8,18 @@ A public, read-only [MCP](https://modelcontextprotocol.io) endpoint for Joomla c
 
 Status: scaffold. The endpoint itself is not built yet.
 
+## Installing and rolling out
+
+- **Set `live_site`** (Joomla Global Configuration, Server) on production. Without it Joomla derives URLs from the request Host header, so item links and the server card would follow a foreign Host. The card is sent with `Vary: Host`, but `live_site` is the real fix.
+- **Route the discovery URL to Joomla.** The MCP server card is answered by the plugin at `/.well-known/mcp/server-card.json`. If the webserver serves `/.well-known/` as static files (CloudPanel does by default), that URL returns 404. Add to the nginx vhost, before the static `/.well-known/` rule:
+
+  ```nginx
+  location ^~ /.well-known/mcp/ { try_files $uri /index.php?$args; }
+  ```
+
+  Then check that `curl -sI https://<site>/.well-known/mcp/server-card.json` returns `200` before you enable the `link_mcp_server_card` link in plg_system_agentready, which advertises the card.
+- Optional `server_registry_name` (`namespace/name`, for example `org.oeteldonk/mcp`) sets the card's registry name; empty means derived from the host.
+
 ## Article text
 
 Article text is read raw and converted to Markdown. Content plugins do **not** run by default, and plugin tags such as `{loadposition x}` or `{field 12}` are removed (the tag pattern also strips prose such as `{x}`), so a plugin cannot add fields or modules that a collection did not release. Element names of content plugins that may run anyway go in the `allowed_content_plugins` setting (default empty). HTML comments and `script`, `style`, `iframe` and `form` content are dropped, and links or images with a scheme other than http(s), mailto or tel lose their target.

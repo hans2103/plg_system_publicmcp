@@ -402,11 +402,24 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 */
 	private function serveCard(): HttpResponse
 	{
+		$endpoint   = rtrim(Uri::root(), '/') . '/mcp';
+		$configured = trim((string) $this->params->get('server_registry_name', ''));
+
+		if ($configured !== '' && !ServerCard::isValidName($configured)) {
+			self::log('Invalid server_registry_name', new \InvalidArgumentException($configured . ' does not match namespace/name'));
+			$configured = '';
+		}
+
+		if ($configured === '' && ServerCard::derivedName($endpoint) === null) {
+			self::log('Server card name', new \RuntimeException('No usable host in ' . $endpoint . ', using ' . ServerCard::FALLBACK_NAME));
+		}
+
 		$card = ServerCard::build(
 			trim((string) $this->params->get('server_name', '')),
 			trim((string) $this->params->get('server_description', '')),
 			$this->pluginVersion(),
-			rtrim(Uri::root(), '/') . '/mcp'
+			$endpoint,
+			$configured
 		);
 
 		return ServerCard::respond((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $card);
