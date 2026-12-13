@@ -234,7 +234,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @throws  \RuntimeException  Not allowed.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function onAjaxPublicmcp(AjaxEvent $event): void
 	{
@@ -606,7 +606,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  integer|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function menuArticle(string $route): ?int
 	{
@@ -639,7 +639,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	 *
 	 * @return  list<ToolInterface>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function extensionTools(array $taken): array
 	{

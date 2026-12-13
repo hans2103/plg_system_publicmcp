@@ -26,13 +26,13 @@ use Joomla\CMS\Session\Session;
  * A button in the plugin settings that runs ConnectionCheck through com_ajax (PublicMcp::onAjaxPublicmcp)
  * and shows the results. It stores nothing.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.50.0
  */
 final class ConnectioncheckField extends FormField
 {
 	/**
 	 * @var    string
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.50.0
 	 */
 	protected $type = 'Connectioncheck';
 
@@ -80,7 +80,7 @@ final class ConnectioncheckField extends FormField
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	protected function getInput(): string
 	{

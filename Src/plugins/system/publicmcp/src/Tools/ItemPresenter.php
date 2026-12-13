@@ -107,7 +107,7 @@ final class ItemPresenter
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function url(ItemRow $row): string
 	{
@@ -121,7 +121,7 @@ final class ItemPresenter
 	 *
 	 * @return  array{url: string, alt: string}|null  Null without a usable image.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function image(ItemRow $row): ?array
 	{

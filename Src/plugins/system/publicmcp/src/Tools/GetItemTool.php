@@ -40,7 +40,7 @@ final class GetItemTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function title(): string
 	{
@@ -82,7 +82,7 @@ final class GetItemTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function outputSchema(): ?array
 	{
@@ -147,7 +147,7 @@ final class GetItemTool extends AbstractTool
 	 *
 	 * @throws  ToolException  Neither or both given, or not valid.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function item(mixed $id, mixed $url): ?ItemRow
 	{

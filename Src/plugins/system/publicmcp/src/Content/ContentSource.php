@@ -95,7 +95,7 @@ interface ContentSource
 	 *
 	 * @return  list<ItemRow>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function findByAlias(array $collections, string $alias): array;
 

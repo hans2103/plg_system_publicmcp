@@ -39,7 +39,7 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function title(): string
 	{
@@ -71,7 +71,7 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function outputSchema(): ?array
 	{
