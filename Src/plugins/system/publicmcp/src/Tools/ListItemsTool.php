@@ -42,6 +42,16 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function title(): string
+	{
+		return 'List items';
+	}
+
+	/**
+	 * @inheritDoc
+	 *
 	 * @since   26.49.1
 	 */
 	public function description(): string
@@ -82,6 +92,16 @@ final class ListItemsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function outputSchema(): ?array
+	{
+		return $this->listSchema();
+	}
+
+	/**
+	 * @inheritDoc
+	 *
 	 * @since   26.49.1
 	 */
 	protected function run(array $arguments): ToolResult
@@ -99,9 +119,7 @@ final class ListItemsTool extends AbstractTool
 			throw new ToolException($this->ctx->t('ERROR_TAGS_EVENTS_ONLY', $c->name));
 		}
 
-		if ($from !== null && $to !== null && $from > $to) {
-			throw new ToolException($this->ctx->t('ERROR_FROM_AFTER_TO', $from, $to));
-		}
+		$this->checkOrder($from, $to);
 
 		if ($tags !== []) {
 			$valid   = [];

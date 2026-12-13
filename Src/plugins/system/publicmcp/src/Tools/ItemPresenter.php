@@ -64,7 +64,7 @@ final class ItemPresenter
 	/**
 	 * An item as it appears in a list.
 	 *
-	 * Keys: id, title, url, collection, date, summary, tags (aliases); for events also start_date,
+	 * Keys: id, title, url, collection, date, modified, summary, image, tags (aliases); for events also start_date,
 	 * end_date, start_time, end_time, when and location. `date` is the local start date of an event
 	 * (null when the event has no usable start) or the local publication date of an article.
 	 *
@@ -82,10 +82,12 @@ final class ItemPresenter
 		$item = [
 			'id'         => $row->id,
 			'title'      => trim($row->title),
-			'url'        => ($this->url)($row),
+			'url'        => $this->url($row),
 			'collection' => $collection?->name,
 			'date'       => $this->localDate($row->publishUp ?? $row->created),
+			'modified'   => $this->localDate($row->modified),
 			'summary'    => $summary !== '' ? $summary : trim($row->metadesc),
+			'image'      => $this->image($row),
 			'tags'       => array_values(array_map(static fn (array $t): string => $t['alias'], $row->tags)),
 		];
 
@@ -96,6 +98,47 @@ final class ItemPresenter
 		}
 
 		return $item;
+	}
+
+	/**
+	 * The absolute SEF URL of an item.
+	 *
+	 * @param   ItemRow  $row  The item.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function url(ItemRow $row): string
+	{
+		return ($this->url)($row);
+	}
+
+	/**
+	 * The intro image of an item, else its full-text image, with the alt text.
+	 *
+	 * @param   ItemRow  $row  The item.
+	 *
+	 * @return  array{url: string, alt: string}|null  Null without a usable image.
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function image(ItemRow $row): ?array
+	{
+		$images = json_decode($row->images, true);
+
+		foreach (\is_array($images) ? ['image_intro', 'image_fulltext'] : [] as $key) {
+			$path = \is_string($images[$key] ?? null) ? self::mediaPath($images[$key]) : '';
+			$url  = $this->imageUrl(str_replace(' ', '%20', $path));
+
+			if ($url !== null) {
+				$alt = $images[$key . '_alt'] ?? '';
+
+				return ['url' => $url, 'alt' => \is_string($alt) ? trim(preg_replace('/\s+/u', ' ', $alt) ?? '') : ''];
+			}
+		}
+
+		return null;
 	}
 
 	/**

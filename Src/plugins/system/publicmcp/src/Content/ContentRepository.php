@@ -46,6 +46,16 @@ final class ContentRepository implements ContentSource
 	public const MAX_QUERY_LENGTH = 200;
 
 	/**
+	 * Most words of a search term that are looked for.
+	 *
+	 * @since  __DEPLOY_VERSION__
+	 */
+	public const MAX_WORDS = 10;
+
+	/** Most items findByAlias() returns. */
+	private const MAX_SAME_ALIAS = 20;
+
+	/**
 	 * Hard upper bound on a page size; larger limits are clamped to it.
 	 *
 	 * @since  26.49.1
@@ -119,17 +129,12 @@ final class ContentRepository implements ContentSource
 	{
 		[$from, $toNext] = $this->window($fromDate, $toDate);
 		$query           = $this->baseQuery([$c]);
-		$date            = 'COALESCE(' . $this->db->quoteName('a.publish_up') . ', ' . $this->db->quoteName('a.created') . ')';
 
-		if ($from !== null) {
-			$query->where($date . ' >= ' . $this->param($query, $this->utc($from)));
+		foreach ($this->publishedBetween($query, $from, $toNext) as $condition) {
+			$query->where($condition);
 		}
 
-		if ($toNext !== null) {
-			$query->where($date . ' < ' . $this->param($query, $this->utc($toNext)));
-		}
-
-		$query->order($date . ' DESC')->order($this->db->quoteName('a.id') . ' DESC');
+		$query->order($this->publicationDate() . ' DESC')->order($this->db->quoteName('a.id') . ' DESC');
 
 		return $this->page($query, [$c], $limit, $offset);
 	}
@@ -175,22 +180,10 @@ final class ContentRepository implements ContentSource
 			return new Page([], null);
 		}
 
-		// A UTC start (created, publish_up, calendar field) compares with the UTC moment of local
-		// midnight; a local-date field with the local date.
-		[$start, $startUtc] = $startExpr;
-		$bound   = fn (\DateTimeImmutable $d): string => $this->param($query, $startUtc ? $this->utc($d) : $d->format('Y-m-d'));
-		$startOn = $start() . ' >= ' . $bound($from);
-		$endIds  = $mapping->endDateField !== null ? $this->fieldKinds([$mapping->endDateField]) : [];
+		$start = $startExpr[0];
 
-		if ($endIds !== []) {
-			$startOn = '(' . $startOn . ' OR ' . $this->endDateOnOrAfter($query, $endIds, $from) . ')';
-		}
-
-		// An item without a (valid) start is never listed, even when its end date qualifies.
-		$query->where($start() . ' IS NOT NULL')->where($startOn);
-
-		if ($toNext !== null) {
-			$query->where($start() . ' < ' . $bound($toNext));
+		foreach ($this->runsBetween($query, $mapping, $startExpr, $from, $toNext) as $condition) {
+			$query->where($condition);
 		}
 
 		foreach ($tagGroups as $tagIds) {
@@ -210,20 +203,26 @@ final class ContentRepository implements ContentSource
 	}
 
 	/**
-	 * Items of one or more collections whose title, text or meta description contains $query.
+	 * Items of one or more collections in which every word of $query occurs (title, text or meta
+	 * description, see searchWords()). Title matches first, then newest first.
+	 *
+	 * With a first day, events come before articles within the same rank, the soonest event first.
 	 *
 	 * @param   list<Collection>  $collections  Collections to search.
 	 * @param   string            $query        Search term, 1-200 characters after trimming.
 	 * @param   int               $limit        Page size, at least 1.
 	 * @param   int               $offset       Rows to skip.
+	 * @param   string|null       $fromDate     Local date YYYY-MM-DD (inclusive), or null: events that start or
+	 *                                          still run on or after it, articles published on or after it.
+	 * @param   string|null       $toDate       Local date YYYY-MM-DD (inclusive), or null.
 	 *
 	 * @return  Page
 	 *
-	 * @throws  \InvalidArgumentException  Empty or too long search term.
+	 * @throws  \InvalidArgumentException  Empty or too long search term, or a bad date.
 	 *
 	 * @since   26.49.1
 	 */
-	public function search(array $collections, string $query, int $limit, int $offset): Page
+	public function search(array $collections, string $query, int $limit, int $offset, ?string $fromDate = null, ?string $toDate = null): Page
 	{
 		$term   = trim($query);
 		$length = mb_strlen($term, 'UTF-8');
@@ -231,6 +230,8 @@ final class ContentRepository implements ContentSource
 		if ($length === 0 || $length > self::MAX_QUERY_LENGTH) {
 			throw new \InvalidArgumentException('The search term must be 1 to ' . self::MAX_QUERY_LENGTH . ' characters.');
 		}
+
+		[$from, $toNext] = $this->window($fromDate, $toDate);
 
 		if ($collections === []) {
 			return new Page([], null);
@@ -242,23 +243,76 @@ final class ContentRepository implements ContentSource
 		 * escaping the next character (e.g. "\" would otherwise turn the trailing % literal).
 		 */
 		$pattern = fn (string $text): string => $this->db->quote('%' . $this->db->escape(str_replace('\\', '\\\\', $text), true) . '%', false);
-		$like    = $pattern($term);
-		$columns = ['a.title', 'a.introtext', 'a.fulltext', 'a.metadesc'];
+		$title   = $this->db->quoteName('a.title');
+		$words   = self::searchWords($term);
 		$sql     = $this->baseQuery($collections);
-		$terms   = array_map(fn (string $col): string => $this->db->quoteName($col) . ' LIKE ' . $like, $columns);
 
-		// Intro text stored as block JSON escapes non-ASCII (\u00e9), quotes and slashes: also look for
-		// the term in those escaped forms. Harmless on plain HTML, where they never match by accident.
-		foreach (self::jsonForms($term) as $escaped) {
-			$terms[] = $this->db->quoteName('a.introtext') . ' LIKE ' . $pattern($escaped);
+		// Every word must occur, each in any of the columns (so title and text can share the work).
+		foreach ($words as $word) {
+			$like  = $pattern($word);
+			$terms = array_map(
+				fn (string $col): string => $this->db->quoteName($col) . ' LIKE ' . $like,
+				['a.title', 'a.introtext', 'a.fulltext', 'a.metadesc']
+			);
+
+			// Intro text stored as block JSON escapes non-ASCII (\u00e9), quotes and slashes: also look for
+			// the word in those escaped forms. Harmless on plain HTML, where they never match by accident.
+			foreach (self::jsonForms($word) as $escaped) {
+				$terms[] = $this->db->quoteName('a.introtext') . ' LIKE ' . $pattern($escaped);
+			}
+
+			$sql->where('(' . implode(' OR ', $terms) . ')');
 		}
 
-		$sql->where('(' . implode(' OR ', $terms) . ')');
+		// The words as one phrase in the title first, then all words in the title, then the rest.
+		$inTitle = array_map(static fn (string $word): string => $title . ' LIKE ' . $pattern($word), $words);
+		$sql->order(
+			'CASE WHEN ' . $title . ' LIKE ' . $pattern(implode(' ', $words)) . ' THEN 0'
+			. ' WHEN ' . implode(' AND ', $inTitle) . ' THEN 1 ELSE 2 END ASC'
+		);
 
-		$date = 'COALESCE(' . $this->db->quoteName('a.publish_up') . ', ' . $this->db->quoteName('a.created') . ')';
-		$sql->order($date . ' DESC')->order($this->db->quoteName('a.id') . ' DESC');
+		if ($from !== null || $toNext !== null) {
+			$sql->where($this->inWindow($sql, $collections, $from, $toNext));
+		}
+
+		if ($from !== null) {
+			$sql->select($this->eventStart($sql, $collections) . ' AS ' . $this->db->quoteName('start_key'))
+				->order($this->db->quoteName('start_key') . ' ASC');
+		}
+
+		$sql->order($this->publicationDate() . ' DESC')->order($this->db->quoteName('a.id') . ' DESC');
 
 		return $this->page($sql, $collections, $limit, $offset);
+	}
+
+	/**
+	 * Splits a search term into the words that must all occur. Text between double quotes stays one
+	 * phrase; punctuation around a loose word is dropped ("intocht," finds "intocht") unless nothing
+	 * else is left. Duplicates count once; words after the first MAX_WORDS are ignored.
+	 *
+	 * @param   string  $term  The search term (not blank).
+	 *
+	 * @return  non-empty-list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public static function searchWords(string $term): array
+	{
+		$term  = str_replace(['“', '”', '„'], '"', trim($term));
+		$words = [];
+
+		if (preg_match_all('/"([^"]+)"|\S+/u', $term, $matches, PREG_SET_ORDER) > 0) {
+			foreach ($matches as $match) {
+				$word = trim($match[1] ?? '');
+				$word = $word !== '' ? $word : trim($match[0], '.,;:!?()[]"\'');
+				$word = $word !== '' ? $word : $match[0];
+
+				$words[mb_strtolower($word, 'UTF-8')] ??= $word;
+			}
+		}
+
+		// Nothing to split (or invalid UTF-8): look for the term as it is.
+		return $words === [] ? [$term] : \array_slice(array_values($words), 0, self::MAX_WORDS);
 	}
 
 	/**
@@ -311,6 +365,29 @@ final class ContentRepository implements ContentSource
 		$items = $this->page($query, $collections, 1, 0)->items;
 
 		return $items[0] ?? null;
+	}
+
+	/**
+	 * Items with this alias (an alias is only unique within a category), same rules as find().
+	 *
+	 * @param   list<Collection>  $collections  Collections the items must belong to.
+	 * @param   string            $alias        Article alias.
+	 *
+	 * @return  list<ItemRow>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function findByAlias(array $collections, string $alias): array
+	{
+		if ($collections === [] || $alias === '') {
+			return [];
+		}
+
+		$query = $this->baseQuery($collections);
+		$query->where($this->db->quoteName('a.alias') . ' = ' . $this->param($query, $alias))
+			->order($this->db->quoteName('a.id') . ' DESC');
+
+		return $this->page($query, $collections, self::MAX_SAME_ALIAS, 0)->items;
 	}
 
 	/**
@@ -402,7 +479,7 @@ final class ContentRepository implements ContentSource
 		$db    = $this->db;
 		$query = $db->getQuery(true)
 			->select($db->quoteName(['a.id', 'a.title', 'a.alias', 'a.catid', 'a.language', 'a.introtext', 'a.fulltext']))
-			->select($db->quoteName(['a.created', 'a.publish_up', 'a.modified', 'a.metadesc']))
+			->select($db->quoteName(['a.created', 'a.publish_up', 'a.modified', 'a.metadesc', 'a.images']))
 			->select($db->quoteName(['c.lft', 'c.rgt'], ['cat_lft', 'cat_rgt']))
 			->from($db->quoteName('#__content', 'a'))
 			->join('INNER', $db->quoteName('#__categories', 'c'), $db->quoteName('c.id') . ' = ' . $db->quoteName('a.catid'));
@@ -505,6 +582,144 @@ final class ContentRepository implements ContentSource
 		}
 
 		return [array_values(array_unique($exact)), array_values(array_unique($withSub))];
+	}
+
+	/**
+	 * SQL for the publication date of an article (UTC): publish_up, or created when that is empty.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function publicationDate(): string
+	{
+		return 'COALESCE(' . $this->db->quoteName('a.publish_up') . ', ' . $this->db->quoteName('a.created') . ')';
+	}
+
+	/**
+	 * SQL conditions: published within the window.
+	 *
+	 * @param   DatabaseQuery            $query   The query (for the bindings).
+	 * @param   \DateTimeImmutable|null  $from    Local midnight of the first day, or null.
+	 * @param   \DateTimeImmutable|null  $toNext  Local midnight of the day after the last day, or null.
+	 *
+	 * @return  list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function publishedBetween(DatabaseQuery $query, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): array
+	{
+		$conditions = [];
+
+		if ($from !== null) {
+			$conditions[] = $this->publicationDate() . ' >= ' . $this->param($query, $this->utc($from));
+		}
+
+		if ($toNext !== null) {
+			$conditions[] = $this->publicationDate() . ' < ' . $this->param($query, $this->utc($toNext));
+		}
+
+		return $conditions;
+	}
+
+	/**
+	 * SQL conditions: the event has a valid start, starts or still runs on or after $from, and starts
+	 * before $toNext. An item without a (valid) start never qualifies, even when its end date does.
+	 *
+	 * @param   DatabaseQuery                        $query    The query (for the bindings).
+	 * @param   EventMapping                         $mapping  The mapping.
+	 * @param   array{0: \Closure(): string, 1: bool}  $start    From startExpression().
+	 * @param   \DateTimeImmutable|null              $from     Local midnight of the first day, or null.
+	 * @param   \DateTimeImmutable|null              $toNext   Local midnight of the day after the last day, or null.
+	 *
+	 * @return  list<string>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function runsBetween(DatabaseQuery $query, EventMapping $mapping, array $start, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): array
+	{
+		// A UTC start (created, publish_up, calendar field) compares with the UTC moment of local
+		// midnight; a local-date field with the local date.
+		[$expression, $utc] = $start;
+		$bound              = fn (\DateTimeImmutable $d): string => $this->param($query, $utc ? $this->utc($d) : $d->format('Y-m-d'));
+		$conditions         = [$expression() . ' IS NOT NULL'];
+
+		if ($from !== null) {
+			$startOn = $expression() . ' >= ' . $bound($from);
+			$endIds  = $mapping->endDateField !== null ? $this->fieldKinds([$mapping->endDateField]) : [];
+
+			$conditions[] = $endIds === []
+				? $startOn
+				: '(' . $startOn . ' OR ' . $this->endDateOnOrAfter($query, $endIds, $from) . ')';
+		}
+
+		if ($toNext !== null) {
+			$conditions[] = $expression() . ' < ' . $bound($toNext);
+		}
+
+		return $conditions;
+	}
+
+	/**
+	 * SQL condition: the item is in the window of at least one of the collections it belongs to; events
+	 * by their own dates, articles by their publication date.
+	 *
+	 * @param   DatabaseQuery            $query        The query (for the bindings).
+	 * @param   list<Collection>         $collections  Non-empty.
+	 * @param   \DateTimeImmutable|null  $from         Local midnight of the first day, or null.
+	 * @param   \DateTimeImmutable|null  $toNext       Local midnight of the day after the last day, or null.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function inWindow(DatabaseQuery $query, array $collections, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): string
+	{
+		$parts = [];
+
+		foreach ($collections as $c) {
+			if ($c->event === null) {
+				$conditions = $this->publishedBetween($query, $from, $toNext);
+			} else {
+				$start = $this->startExpression($query, $c->event);
+
+				// Without a usable start field nothing in this collection can be dated.
+				if ($start === null) {
+					continue;
+				}
+
+				$conditions = $this->runsBetween($query, $c->event, $start, $from, $toNext);
+			}
+
+			$parts[] = '(' . implode(' AND ', [$this->membership($query, [$c]), ...$conditions]) . ')';
+		}
+
+		return $parts === [] ? '1 = 0' : '(' . implode(' OR ', $parts) . ')';
+	}
+
+	/**
+	 * SQL for a sort key: the start of an event as text, and a value after every date for an article.
+	 *
+	 * @param   DatabaseQuery     $query        The query (for the bindings).
+	 * @param   list<Collection>  $collections  The collections.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function eventStart(DatabaseQuery $query, array $collections): string
+	{
+		$cases = '';
+
+		foreach ($collections as $c) {
+			$start = $c->event !== null ? $this->startExpression($query, $c->event) : null;
+
+			if ($start !== null) {
+				$cases .= ' WHEN ' . $this->membership($query, [$c]) . ' THEN ' . $query->castAs('CHAR', $start[0]());
+			}
+		}
+
+		return $cases === '' ? "'9999'" : 'COALESCE(CASE' . $cases . " END, '9999')";
 	}
 
 	/**
@@ -889,7 +1104,8 @@ final class ContentRepository implements ContentSource
 				$fields,
 				$tags[$id] ?? [],
 				array_map(static fn (Collection $c): string => $c->name, $membership[$id]),
-				array_intersect_key($meta, $fields)
+				array_intersect_key($meta, $fields),
+				(string) $row->images
 			);
 		}
 

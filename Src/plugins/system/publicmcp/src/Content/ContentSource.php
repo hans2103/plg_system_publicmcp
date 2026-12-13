@@ -58,18 +58,22 @@ interface ContentSource
 	public function upcoming(Collection $c, string $fromDate, ?string $toDate, array $tagAliases, int $limit, int $offset): Page;
 
 	/**
-	 * Items of one or more collections that contain the search term.
+	 * Items of one or more collections in which every word of the search term occurs, title matches first. With a first
+	 * day, events come before articles and the soonest event first.
 	 *
 	 * @param   list<Collection>  $collections  Collections to search.
 	 * @param   string            $query        Search term, 1-200 characters after trimming.
 	 * @param   int               $limit        Page size, at least 1.
 	 * @param   int               $offset       Rows to skip.
+	 * @param   string|null       $fromDate     Local date YYYY-MM-DD (inclusive), or null: events that start or
+	 *                                          still run on or after it, articles published on or after it.
+	 * @param   string|null       $toDate       Local date YYYY-MM-DD (inclusive), or null.
 	 *
 	 * @return  Page
 	 *
 	 * @since   26.49.1
 	 */
-	public function search(array $collections, string $query, int $limit, int $offset): Page;
+	public function search(array $collections, string $query, int $limit, int $offset, ?string $fromDate = null, ?string $toDate = null): Page;
 
 	/**
 	 * One item, only when it is in one of the collections and visible to a guest.
@@ -82,6 +86,18 @@ interface ContentSource
 	 * @since   26.49.1
 	 */
 	public function find(array $collections, int $id): ?ItemRow;
+
+	/**
+	 * Items with this alias (an alias is only unique within a category), same rules as find().
+	 *
+	 * @param   list<Collection>  $collections  Collections the items must belong to.
+	 * @param   string            $alias        Article alias.
+	 *
+	 * @return  list<ItemRow>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function findByAlias(array $collections, string $alias): array;
 
 	/**
 	 * The tag groups of a collection with their published, guest-accessible child tags.

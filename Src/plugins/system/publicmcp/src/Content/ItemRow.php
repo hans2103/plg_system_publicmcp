@@ -44,6 +44,7 @@ final class ItemRow
 	 * @param   array<string, array{type: string, params: array<string, mixed>}>  $fieldMeta  Field name => its
 	 *                                                               type and decoded fieldparams, for the
 	 *                                                               fields in $fieldValues.
+	 * @param   string                                 $images       The raw images column (JSON with image_intro etc.).
 	 *
 	 * @since   26.49.1
 	 */
@@ -62,7 +63,8 @@ final class ItemRow
 		public readonly array $fieldValues,
 		public readonly array $tags,
 		public readonly array $collections = [],
-		public readonly array $fieldMeta = []
+		public readonly array $fieldMeta = [],
+		public readonly string $images = ''
 	) {
 	}
 }

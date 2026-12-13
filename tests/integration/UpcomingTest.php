@@ -101,6 +101,21 @@ try {
 		\InvalidArgumentException::class
 	);
 
+	echo "\nsearch() with dates\n";
+	$newsCat  = $fx->category('events-news');
+	$news     = new Collection('fixture_news', 'Nieuws', '', 'articles', [$newsCat['id']], false, [], [], null);
+	$newsNow  = $fx->article('news-today', $newsCat['id'], ['created' => $at(-40, '12:00:00'), 'publish_up' => $at(0, '00:00:00')]);
+	$newsOld  = $fx->article('news-old', $newsCat['id'], ['created' => $at(-5, '12:00:00')]);
+	$found    = static fn (array $in, ?string $from, ?string $to, int $limit = 20, int $offset = 0): array => $ids($repo->search($in, 'fixture', $limit, $offset, $from, $to)->items);
+	check('from today: the same events as upcoming(), soonest first', $found([$agenda], $day(0), null), [$multiDay, $lateToday, $earlyTomorrow, $far]);
+	check('from/to: one day', $found([$agenda], $day(1), $day(1)), [$multiDay, $earlyTomorrow]);
+	check('only to: past events', $sorted($found([$agenda], null, $day(-2))), $sorted([$multiDay, $past]));
+	check('without dates: everything', \count($found([$agenda], null, null)), 8);
+	check('events and articles: events first, each by its own date', $found([$news, $agenda], $day(0), $day(1)), [$multiDay, $lateToday, $earlyTomorrow, $newsNow]);
+	check('articles by publication date', [$found([$news], $day(-6), $day(-1)), $found([$news], $day(-6), null)], [[$newsOld], [$newsNow, $newsOld]]);
+	check('paging keeps the order', array_merge($found([$news, $agenda], $day(0), null, 2), $found([$news, $agenda], $day(0), null, 2, 2)), [$multiDay, $lateToday, $earlyTomorrow, $far]);
+	check('search: invalid date throws', thrownBy(static fn () => $repo->search([$agenda], 'fixture', 5, 0, '2026-02-30')), \InvalidArgumentException::class);
+
 	echo "\nStart date from a custom field (local date text)\n";
 	$fToday    = $fx->article('field-today', $byFld['id'], ['created' => $at(-60, '12:00:00')]);
 	$fTomorrow = $fx->article('field-tomorrow', $byFld['id'], ['created' => $at(-60, '12:00:00')]);
@@ -113,6 +128,8 @@ try {
 	$byField = new Collection('fixture_byfield', 'F', '', 'events', [$byFld['id']], false, [], [], new EventMapping('field:' . $start, null, null, null, []));
 	check('field start: today only', $ids($repo->upcoming($byField, $day(0), $day(0), [], 20, 0)->items), [$fToday]);
 	check('field start: from today', $ids($repo->upcoming($byField, $day(0), null, [], 20, 0)->items), [$fToday, $fTomorrow]);
+	check('search from today, start in a field', $found([$byField], $day(0), null), [$fToday, $fTomorrow]);
+	check('search from tomorrow over two kinds of start', $sorted($found([$byField, $agenda], $day(1), $day(1))), $sorted([$fTomorrow, $earlyTomorrow, $multiDay]));
 	check('field start: invalid or missing value never upcoming', array_intersect([$fGarbage, $fNone], $ids($repo->upcoming($byField, '2000-01-01', null, [], 20, 0)->items)), []);
 	$fNoStart = $fx->article('field-no-start-with-end', $byFld['id'], ['created' => $at(-3, '12:00:00')]);
 	$fx->fieldValue($edate, $fNoStart, $day(1));

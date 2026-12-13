@@ -13,7 +13,7 @@
 
 	<config>
 		<fields name="params">
-			<fieldset name="basic">
+			<fieldset name="basic" addfieldprefix="HKweb\Plugin\System\PublicMcp\Field">
 				<field name="server_name" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_NAME_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_NAME_DESC" default="" />
 				<field name="server_description" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_DESCRIPTION_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_DESCRIPTION_DESC" rows="4" default="" />
 				<field name="server_registry_name" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_REGISTRY_NAME_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_SERVER_REGISTRY_NAME_DESC" default="" hint="org.example/mcp" />
@@ -23,6 +23,11 @@
 				<field name="client_ip_header" type="text" label="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_CLIENT_IP_HEADER_DESC" default="" hint="CF-Connecting-IP" />
 				<field name="allowed_origins" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_ORIGINS_DESC" rows="3" default="" />
 				<field name="allowed_content_plugins" type="textarea" label="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_CONTENT_PLUGINS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOWED_CONTENT_PLUGINS_DESC" rows="3" default="" />
+				<field name="allow_extension_tools" type="radio" layout="joomla.form.field.radio.switcher" label="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOW_EXTENSION_TOOLS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_ALLOW_EXTENSION_TOOLS_DESC" default="0">
+					<option value="0">JNO</option>
+					<option value="1">JYES</option>
+				</field>
+				<field name="connection_check" type="connectioncheck" label="PLG_SYSTEM_PUBLICMCP_FIELD_CONNECTION_CHECK_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELD_CONNECTION_CHECK_DESC" />
 			</fieldset>
 
 			<fieldset name="collections" label="PLG_SYSTEM_PUBLICMCP_FIELDSET_COLLECTIONS_LABEL" description="PLG_SYSTEM_PUBLICMCP_FIELDSET_COLLECTIONS_DESC">

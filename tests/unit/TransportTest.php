@@ -120,8 +120,8 @@ check('modern initialize: 404', $r->status, 404);
 
 $r = $transport->handle(
 	'POST',
-	$modernHeaders('ping') + ['mcp-session-id' => 'abc', 'last-event-id' => '5'],
-	$modernBody('ping')
+	$modernHeaders('tools/list') + ['mcp-session-id' => 'abc', 'last-event-id' => '5'],
+	$modernBody('tools/list')
 );
 check('Mcp-Session-Id is ignored: 200', $r->status, 200);
 check('no Mcp-Session-Id in the response', array_change_key_case($r->headers, CASE_LOWER)['mcp-session-id'] ?? null, null);

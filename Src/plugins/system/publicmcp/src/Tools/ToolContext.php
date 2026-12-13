@@ -51,6 +51,7 @@ final class ToolContext
 	 * @param   \DateTimeImmutable         $now            The current moment.
 	 * @param   callable                   $translate      fn(string $key, string ...$args): string, user-facing messages.
 	 * @param   callable|null              $logger         fn(\Throwable): void, told about unexpected failures.
+	 * @param   ItemLocator|null           $locator        Finds the item behind a URL.
 	 *
 	 * @since   26.49.1
 	 */
@@ -62,7 +63,8 @@ final class ToolContext
 		public readonly \DateTimeZone $tz,
 		public readonly \DateTimeImmutable $now,
 		callable $translate,
-		?callable $logger = null
+		?callable $logger = null,
+		public readonly ?ItemLocator $locator = null
 	) {
 		$this->sourceFactory = $sourceFactory;
 		$this->translate     = $translate;

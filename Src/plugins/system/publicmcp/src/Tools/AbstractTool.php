@@ -139,6 +139,68 @@ abstract class AbstractTool implements ToolInterface
 	}
 
 	/**
+	 * Output schema of one item (ItemPresenter::listItem()); the event keys are only there for events.
+	 *
+	 * @param   array<string, array<string, mixed>>  $extra  Properties that are always present on top of it.
+	 *
+	 * @return  array<string, mixed>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	protected function itemSchema(array $extra = []): array
+	{
+		$nullable = ['type' => ['string', 'null']];
+		$always   = [
+			'id'         => ['type' => 'integer', 'description' => 'The id to pass to get_item.'],
+			'title'      => ['type' => 'string'],
+			'url'        => ['type' => 'string', 'description' => 'The canonical page, to cite or link to.'],
+			'collection' => $nullable,
+			'date'       => $nullable + ['description' => 'Local date YYYY-MM-DD: the start of an event, else the publication date.'],
+			'modified'   => $nullable + ['description' => 'Local date YYYY-MM-DD of the last change on the site; an old item may be out of date.'],
+			'summary'    => ['type' => 'string'],
+			'image'      => [
+				'type'        => ['object', 'null'],
+				'description' => 'The image of the item, when it has one.',
+				'properties'  => ['url' => ['type' => 'string'], 'alt' => ['type' => 'string', 'description' => 'Alternative text; can be empty.']],
+				'required'    => ['url', 'alt'],
+			],
+			'tags'       => ['type' => 'array', 'items' => ['type' => 'string']],
+		] + $extra;
+
+		return [
+			'type'       => 'object',
+			'properties' => $always + [
+				'start_date' => $nullable,
+				'end_date'   => $nullable,
+				'start_time' => $nullable + ['description' => 'Free text as entered on the site.'],
+				'end_time'   => $nullable + ['description' => 'Free text as entered on the site.'],
+				'when'       => ['type' => 'string', 'description' => 'Date and time in words.'],
+				'location'   => $nullable,
+			],
+			'required'   => array_keys($always),
+		];
+	}
+
+	/**
+	 * Output schema of a list result (listResult()).
+	 *
+	 * @return  array<string, mixed>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	protected function listSchema(): array
+	{
+		return [
+			'type'       => 'object',
+			'properties' => [
+				'items'       => ['type' => 'array', 'items' => $this->itemSchema()],
+				'next_cursor' => ['type' => ['string', 'null'], 'description' => 'Pass as cursor for the next page; null on the last page.'],
+			],
+			'required'   => ['items', 'next_cursor'],
+		];
+	}
+
+	/**
 	 * The collection argument.
 	 *
 	 * @param   mixed  $value  The argument.
@@ -244,21 +306,41 @@ abstract class AbstractTool implements ToolInterface
 	}
 
 	/**
+	 * Refuses a first day after the last day.
+	 *
+	 * @param   string|null  $from  First day, from date().
+	 * @param   string|null  $to    Last day, from date().
+	 *
+	 * @return  void
+	 *
+	 * @throws  ToolException  from is after to.
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	protected function checkOrder(?string $from, ?string $to): void
+	{
+		if ($from !== null && $to !== null && $from > $to) {
+			throw new ToolException($this->ctx->t('ERROR_FROM_AFTER_TO', $from, $to));
+		}
+	}
+
+	/**
 	 * A list result: structured {items, next_cursor} and a Markdown list as text.
 	 *
-	 * @param   Page  $page  The page.
+	 * @param   Page    $page      The page.
+	 * @param   string  $emptyKey  Message key for a page without items.
 	 *
 	 * @return  ToolResult
 	 *
 	 * @since   26.49.1
 	 */
-	protected function listResult(Page $page): ToolResult
+	protected function listResult(Page $page, string $emptyKey = 'NO_RESULTS'): ToolResult
 	{
 		$items = array_map(fn ($row): array => $this->ctx->presenter->listItem($row), $page->items);
 		$lines = array_map([ItemPresenter::class, 'line'], $items);
 
 		if ($lines === []) {
-			$lines[] = $this->ctx->t('NO_RESULTS');
+			$lines[] = $this->ctx->t($emptyKey);
 		}
 
 		if ($page->nextCursor !== null) {
