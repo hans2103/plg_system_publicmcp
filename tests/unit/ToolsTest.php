@@ -18,6 +18,7 @@ use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use HKweb\Plugin\System\PublicMcp\Tools\Cursor;
 use HKweb\Plugin\System\PublicMcp\Tools\GetItemTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ItemLocator;
 use HKweb\Plugin\System\PublicMcp\Tools\ItemPresenter;
 use HKweb\Plugin\System\PublicMcp\Tools\ListCollectionsTool;
 use HKweb\Plugin\System\PublicMcp\Tools\ListItemsTool;
@@ -55,10 +56,10 @@ final class FakeSource implements ContentSource
 		return $this->page($this->rows[$c->name] ?? [], $limit, $offset);
 	}
 
-	public function search(array $collections, string $query, int $limit, int $offset): Page
+	public function search(array $collections, string $query, int $limit, int $offset, ?string $fromDate = null, ?string $toDate = null): Page
 	{
 		$names         = array_map(static fn (Collection $c): string => $c->name, $collections);
-		$this->calls[] = ['search', $names, $query, $limit, $offset];
+		$this->calls[] = ['search', $names, $query, $limit, $offset, ...($fromDate ?? $toDate) === null ? [] : [$fromDate, $toDate]];
 		$rows          = [];
 
 		foreach ($names as $n) {
@@ -81,6 +82,11 @@ final class FakeSource implements ContentSource
 		}
 
 		return null;
+	}
+
+	public function findByAlias(array $collections, string $alias): array
+	{
+		return array_values(array_filter(array_merge(...array_values($this->rows)), static fn (ItemRow $row): bool => $row->alias === $alias));
 	}
 
 	public function tagGroups(Collection $c): array
@@ -156,7 +162,8 @@ $ctx     = new ToolContext(
 	$t,
 	static function (Throwable $e) use (&$logged): void {
 		$logged[] = $e->getMessage();
-	}
+	},
+	new ItemLocator('https://www.example.org/', static fn (string $route): ?int => ['prins' => 10, 'contact' => 0, '' => 0][$route] ?? null)
 );
 
 $server = new McpServer(
@@ -196,15 +203,55 @@ $list = $rpc('tools/list');
 check('tools/list does not build the repository', $factory, 0);
 $tools = array_column($list['json']['result']['tools'], null, 'name');
 check('four tools', array_keys($tools), ['list_collections', 'search', 'list_items', 'get_item']);
-check('list_collections properties encode as {}', str_contains($list['raw'], '"name":"list_collections","description":'), true);
-preg_match('/"name":"list_collections".*?"inputSchema":(\{.*?\}),"annotations"/', $list['raw'], $m);
+check('list_collections properties encode as {}', str_contains($list['raw'], '"properties":{},"additionalProperties":false'), true);
+preg_match('/"name":"list_collections".*?"inputSchema":(\{.*?\}),"outputSchema"/', $list['raw'], $m);
 check('list_collections inputSchema JSON', $m[1] ?? null, '{"type":"object","properties":{},"additionalProperties":false}');
 check('limit maximum is max_results', $tools['search']['inputSchema']['properties']['limit']['maximum'], 5);
 check('list_items limit maximum is max_results', $tools['list_items']['inputSchema']['properties']['limit']['maximum'], 5);
 check('collection enum lists the names', $tools['list_items']['inputSchema']['properties']['collection']['enum'], ['agenda', 'nieuws', 'feest']);
 check('every schema forbids extra properties', array_values(array_unique(array_map(static fn (array $tool): bool => $tool['inputSchema']['additionalProperties'], $tools))), [false]);
-check('required arguments', [$tools['search']['inputSchema']['required'], $tools['list_items']['inputSchema']['required'], $tools['get_item']['inputSchema']['required']], [['query'], ['collection'], ['id']]);
-check('tools are read-only (modern annotation)', $tools['get_item']['annotations'], ['readOnlyHint' => true]);
+check('required arguments', [$tools['search']['inputSchema']['required'], $tools['list_items']['inputSchema']['required'], $tools['get_item']['inputSchema']['required'] ?? null], [['query'], ['collection'], null]);
+check('tools are read-only', $tools['get_item']['annotations'], ['title' => 'Get item', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false]);
+check('legacy clients get the same tools', $rpc('tools/list', [], false)['json']['result']['tools'], $list['json']['result']['tools']);
+
+/** What in $value breaks $schema (the few keywords the tools use); [] when it matches. */
+$violations = static function (mixed $value, array $schema, string $at = '$') use (&$violations): array {
+	$type = match (true) {
+		$value === null               => 'null',
+		\is_int($value)               => 'integer',
+		\is_string($value)            => 'string',
+		$value instanceof \stdClass   => 'object',
+		default                       => get_debug_type($value),
+	};
+
+	if (!\in_array($type, (array) $schema['type'], true)) {
+		return ["$at is $type"];
+	}
+
+	$wrong = isset($schema['enum']) && !\in_array($value, $schema['enum'], true) ? ["$at not in enum"] : [];
+
+	if ($type === 'array') {
+		foreach ($value as $i => $one) {
+			$wrong = array_merge($wrong, $violations($one, $schema['items'], $at . "[$i]"));
+		}
+	} elseif ($type === 'object') {
+		foreach ($schema['required'] ?? [] as $key) {
+			$wrong = array_merge($wrong, property_exists($value, $key) ? [] : ["$at.$key missing"]);
+		}
+
+		foreach (get_object_vars($value) as $key => $one) {
+			$sub   = $schema['properties'][$key] ?? $schema['additionalProperties'] ?? null;
+			$wrong = array_merge($wrong, \is_array($sub) ? $violations($one, $sub, "$at.$key") : ["$at.$key not described"]);
+		}
+	}
+
+	return $wrong;
+};
+
+foreach ([['list_collections', []], ['list_items', ['collection' => 'agenda']], ['list_items', ['collection' => 'feest']], ['list_items', ['collection' => 'nieuws']], ['search', ['query' => 'prins', 'limit' => 1]], ['get_item', ['id' => 1]], ['get_item', ['id' => 10]], ['get_item', ['id' => 11]]] as [$name, $args]) {
+	$structured = json_decode($call($name, $args)['raw'])->result->structuredContent ?? null;
+	check("$name " . json_encode($args) . ' matches its outputSchema', $violations($structured, $tools[$name]['outputSchema']), []);
+}
 
 // Instructions in both eras.
 $instructions = ListCollectionsTool::instructions('Openbare inhoud van Oeteldonk.', $collections);
@@ -238,7 +285,7 @@ $source->calls = [];
 $r             = $call('list_items', ['collection' => 'agenda']);
 check('events default from = today (local)', $source->calls[0], ['upcoming', 'agenda', '2026-12-02', null, [], 5, 0]);
 $first = $r['structured']['items'][0];
-check('event item keys', array_keys($first), ['id', 'title', 'url', 'collection', 'date', 'summary', 'tags', 'start_date', 'end_date', 'start_time', 'end_time', 'when', 'location']);
+check('event item keys', array_keys($first), ['id', 'title', 'url', 'collection', 'date', 'modified', 'summary', 'image', 'tags', 'start_date', 'end_date', 'start_time', 'end_time', 'when', 'location']);
 check('event item values', [$first['id'], $first['title'], $first['url'], $first['collection'], $first['date'], $first['summary'], $first['tags']], [1, 'Optocht', 'https://www.example.org/item/1-alias-1', 'agenda', '2026-12-05', 'Grote optocht door de stad.', ['jeugd']]);
 check('event dates', [$first['start_date'], $first['end_date'], $first['start_time'], $first['end_time'], $first['location']], ['2026-12-05', null, '20:00', '23:00', 'De Muze']);
 check('event item has no exposed fields in a list', isset($first['fields']) || isset($first['prijs']), false);
@@ -300,7 +347,7 @@ check('unknown argument', $call('list_items', ['collection' => 'agenda', 'datum'
 $source->calls = [];
 $r             = $call('list_items', ['collection' => 'nieuws', 'from' => '2026-11-01']);
 check('articles use latest with from/to on the publication date', $source->calls[0], ['latest', 'nieuws', '2026-11-01', null, 5, 0]);
-check('article item keys', array_keys($r['structured']['items'][0]), ['id', 'title', 'url', 'collection', 'date', 'summary', 'tags']);
+check('article item keys', array_keys($r['structured']['items'][0]), ['id', 'title', 'url', 'collection', 'date', 'modified', 'summary', 'image', 'tags']);
 check('article date is the local publish date', $r['structured']['items'][0]['date'], '2026-12-01');
 check('article without publish_up uses created', $r['structured']['items'][1]['date'], '2026-10-01');
 check('empty text falls back to metadesc', $r['structured']['items'][1]['summary'], 'Alleen een metabeschrijving.');
@@ -339,7 +386,7 @@ check('search unknown collection', $call('search', ['query' => 'x', 'collection'
 $source->calls = [];
 $r             = $call('get_item', ['id' => 10]);
 check('get_item looks in all collections', $source->calls[0], ['find', ['agenda', 'nieuws', 'feest'], 10]);
-check('get_item keys', array_keys($r['structured']), ['id', 'title', 'url', 'collection', 'date', 'summary', 'tags', 'text', 'fields']);
+check('get_item keys', array_keys($r['structured']), ['id', 'title', 'url', 'collection', 'date', 'modified', 'summary', 'image', 'tags', 'text', 'fields']);
 check('get_item fields: only exposed, keyed by label', $r['structured']['fields'], ['Bron' => 'Brabants Dagblad']);
 check('get_item never shows a field that is not exposed', str_contains($r['raw'], 'niet tonen'), false);
 $text = $r['structured']['text'];
@@ -350,7 +397,7 @@ check('absolute link unchanged', str_contains($text, '[ext](https://ext.example/
 check('fragment link unchanged', str_contains($text, '[top](#top)'), true);
 check('mailto unchanged', str_contains($text, '(mailto:a@b.nl)'), true);
 check('image made absolute', str_contains($text, '![Prins](https://www.example.org/images/prins.jpg)'), true);
-check('get_item text part has line, field and body', str_starts_with($r['text'], "- **Nieuwe Prins** — 2026-12-01 — https://www.example.org/item/10-alias-10 (id 10)\n- Bron: Brabants Dagblad\n\nZie [agenda]"), true);
+check('get_item text part has line, field and body', str_starts_with($r['text'], "- **Nieuwe Prins** — 2026-12-01 — https://www.example.org/item/10-alias-10 (id 10)\n- LAST_MODIFIED[2026-11-01]\n- Bron: Brabants Dagblad\n\nZie [agenda]"), true);
 $r = $call('get_item', ['id' => 11]);
 check('get_item without fields encodes fields as {}', str_contains($r['raw'], '"fields":{}'), true);
 $r = $call('get_item', ['id' => 1]);
@@ -402,5 +449,69 @@ check('no meta: text', $p4->fieldValue('5 euro', null), '5 euro');
 check('blank: null', $p4->fieldValue('  ', ['type' => 'text', 'params' => []]), null);
 $soldRow = new ItemRow(30, 'Bal', 'bal', 15, '*', '', '', '2026-12-07 10:00:00', null, '2026-12-07 10:00:00', '', ['prijs' => 'ja'], [], ['agenda'], ['prijs' => $radio]);
 check('detail: label translated, option text as value', (array) $p4->detail($soldRow, ['prijs' => 'PLG_X_LABEL_SOLD'])['fields'], ['Uitverkocht' => 'Ja']);
+
+// Nothing found: with several words the answer says that all words must occur.
+$bare  = new McpServer('T', '1', '', new SearchTool(new ToolContext(static fn (): ContentSource => new FakeSource([]), $collections, $present, 5, $tz, $now, $t)));
+$query = static fn (array $args): string => json_decode((string) $bare->handle(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => 'search', 'arguments' => $args]])), true)['result']['content'][0]['text'];
+check('no results, one word', $query(['query' => 'intocht']), 'NO_RESULTS[]');
+check('no results, several words', $query(['query' => 'intocht kaarten']), 'NO_RESULTS_ALL_WORDS[]');
+check('no results, one phrase', $query(['query' => '"intocht kaarten"']), 'NO_RESULTS[]');
+check('no results on a later page', $query(['query' => 'intocht kaarten', 'cursor' => base64_encode('5')]), 'NO_RESULTS[]');
+
+// search with dates.
+$source->calls = [];
+$call('search', ['query' => 'optocht', 'from' => '2026-12-02', 'to' => '2026-12-31']);
+check('search passes from/to on', $source->calls[0], ['search', ['agenda', 'nieuws', 'feest'], 'optocht', 5, 0, '2026-12-02', '2026-12-31']);
+check('search: invalid date', $call('search', ['query' => 'x', 'from' => 'morgen'])['text'], 'ERROR_INVALID_DATE[from|morgen]');
+check('search: from after to', $call('search', ['query' => 'x', 'from' => '2026-12-20', 'to' => '2026-12-10'])['text'], 'ERROR_FROM_AFTER_TO[2026-12-20|2026-12-10]');
+
+// Last change and image.
+$images  = static fn (array $values): ItemRow => new ItemRow(40, 'Foto', 'foto', 15, '*', '', '', '2026-01-01 10:00:00', null, '2026-06-30 22:30:00', '', [], [], ['nieuws'], [], (string) json_encode($values));
+$imageOf = static fn (array $values): ?array => $present->listItem($images($values))['image'];
+check('modified is a local date', $present->listItem($images([]))['modified'], '2026-07-01');
+check('intro image, Joomla suffix dropped', $imageOf(['image_intro' => 'images/a/prins.jpg#joomlaImage://local-images/a/prins.jpg?width=1&height=1', 'image_intro_alt' => " De\n prins ", 'image_fulltext' => 'images/b.jpg']), ['url' => 'https://www.example.org/images/a/prins.jpg', 'alt' => 'De prins']);
+check('full image when there is no intro image', $imageOf(['image_intro' => '', 'image_fulltext' => 'images/b c(1).jpg']), ['url' => 'https://www.example.org/images/b%20c(1).jpg', 'alt' => '']);
+check('external image', $imageOf(['image_intro' => 'https://cdn.example/x.jpg'])['url'], 'https://cdn.example/x.jpg');
+check('no image', [$imageOf([]), $imageOf(['image_intro' => 'javascript:alert(1)']), $imageOf(['image_intro' => ['x']])], [null, null, null]);
+
+$photo  = $images(['image_intro' => 'images/p.jpg', 'image_intro_alt' => 'De [prins]']);
+$single = new GetItemTool(new ToolContext(static fn (): ContentSource => new FakeSource(['nieuws' => [$photo]]), $collections, $present, 5, $tz, $now, $t));
+check('get_item text shows the last change and the image', $single->call(['id' => 40])->text, "- **Foto** — 2026-01-01 — https://www.example.org/item/40-foto (id 40)\n- LAST_MODIFIED[2026-07-01]\n\n![De prins](https://www.example.org/images/p.jpg)");
+$shape = json_decode((string) json_encode($present->listItem($photo)));
+check('an item with an image matches the outputSchema', $violations($shape, $tools['search']['outputSchema']['properties']['items']['items']), []);
+
+// get_item by URL.
+$idOf = static fn (string $link): mixed => $call('get_item', ['url' => $link])['structured']['id'] ?? $call('get_item', ['url' => $link])['text'];
+
+foreach ([
+	'the canonical URL (id and alias)'   => ['https://www.example.org/item/1-alias-1', 1],
+	'without www, http, slash, fragment' => ['http://example.org/nieuws/alias-10/?utm_source=x#top', 10],
+	'a path'                             => ['/nieuws/alias-10.html', 10],
+	'index.php in the path'              => ['https://www.example.org/index.php/nieuws/alias-10', 10],
+	'a non-SEF URL'                      => ['https://www.example.org/index.php?option=com_content&view=article&id=11:x&catid=3', 11],
+	'the menu item of an article'        => ['https://www.example.org/prins', 10],
+	'a menu item of something else'      => ['https://www.example.org/contact', 'ERROR_NOT_FOUND[]'],
+	'the home page'                      => ['https://www.example.org', 'ERROR_NOT_FOUND[]'],
+	'an unknown alias'                   => ['https://www.example.org/nieuws/bestaat-niet', 'ERROR_NOT_FOUND[]'],
+	'a number that is no id'             => ['https://www.example.org/nieuws/11-11-2020-feest', 'ERROR_NOT_FOUND[]'],
+	'another site'                       => ['https://example.com/nieuws/alias-10', 'ERROR_INVALID_URL[]'],
+	'a lookalike host'                   => ['https://www.example.org.evil.test/alias-10', 'ERROR_INVALID_URL[]'],
+	'another scheme'                     => ['ftp://www.example.org/alias-10', 'ERROR_INVALID_URL[]'],
+	'no URL'                             => ['alias-10', 'ERROR_INVALID_URL[]'],
+	'invalid UTF-8'                      => ['https://www.example.org/%E9', 'ERROR_INVALID_URL[]'],
+] as $label => [$link, $expected]) {
+	check("get_item url: $label", $idOf($link), $expected);
+}
+
+check('get_item: id and url', $call('get_item', ['id' => 1, 'url' => '/x'])['text'], 'ERROR_ID_AND_URL[]');
+check('get_item: url of another type', $call('get_item', ['url' => ['x']])['text'], 'ERROR_INVALID_URL[]');
+check('get_item: an empty url counts as absent', [$call('get_item', ['id' => 1, 'url' => ''])['structured']['id'], $call('get_item', ['url' => ''])['text']], [1, 'ERROR_INVALID_ID[]']);
+
+// The same alias in two categories: the whole path decides; without a match there is no guess.
+$same    = static fn (int $id): ItemRow => new ItemRow($id, 'Zelfde', 'zelfde', $id, '*', '', '', '2026-01-01 10:00:00', null, '2026-01-01 10:00:00', '', [], [], ['nieuws']);
+$twice   = new FakeSource(['nieuws' => [$same(50), $same(51)]]);
+$locator = new ItemLocator('https://example.org/sub/', static fn (string $route): ?int => null);
+$byPath  = static fn (string $link): ?int => $locator->find($link, $twice, [$collections['nieuws']], static fn (ItemRow $r): string => "https://example.org/sub/cat{$r->id}/zelfde")?->id;
+check('same alias twice', [$byPath('https://example.org/sub/cat51/zelfde'), $byPath('/sub/cat50/zelfde'), $byPath('/sub/elders/zelfde')], [51, 50, null]);
 
 finish('ToolsTest');

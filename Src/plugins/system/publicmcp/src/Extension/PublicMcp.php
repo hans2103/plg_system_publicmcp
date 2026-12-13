@@ -23,6 +23,7 @@ use HKweb\Plugin\System\PublicMcp\Config\CollectionConfig;
 use HKweb\Plugin\System\PublicMcp\Content\ContentRepository;
 use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
 use HKweb\Plugin\System\PublicMcp\Content\TextRenderer;
+use HKweb\Plugin\System\PublicMcp\Http\ConnectionCheck;
 use HKweb\Plugin\System\PublicMcp\Http\Endpoint;
 use HKweb\Plugin\System\PublicMcp\Http\HttpResponse;
 use HKweb\Plugin\System\PublicMcp\Http\RateLimiter;
@@ -31,7 +32,9 @@ use HKweb\Plugin\System\PublicMcp\Http\Transport;
 use HKweb\Plugin\System\PublicMcp\Protocol\McpServer;
 use HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface;
 use HKweb\Plugin\System\PublicMcp\Tools\CachedTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ExtensionTool;
 use HKweb\Plugin\System\PublicMcp\Tools\GetItemTool;
+use HKweb\Plugin\System\PublicMcp\Tools\ItemLocator;
 use HKweb\Plugin\System\PublicMcp\Tools\ItemPresenter;
 use HKweb\Plugin\System\PublicMcp\Tools\ListCollectionsTool;
 use HKweb\Plugin\System\PublicMcp\Tools\ListItemsTool;
@@ -42,18 +45,21 @@ use Joomla\CMS\Cache\CacheControllerFactoryInterface;
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Event\Model\AfterSaveEvent;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
+use Joomla\CMS\Event\Plugin\AjaxEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Component\Content\Site\Helper\RouteHelper;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Event\Dispatcher;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
+use Joomla\Http\HttpFactory;
 use Joomla\Registry\Registry;
 
 /**
@@ -89,6 +95,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	{
 		return [
 			'onAfterInitialise'      => 'onAfterInitialise',
+			'onAjaxPublicmcp'        => 'onAjaxPublicmcp',
 			'onExtensionBeforeSave'  => 'onExtensionBeforeSave',
 			'onExtensionAfterSave'   => 'onExtensionAfterSave',
 			'onContentAfterSave'     => 'onContentChanged',
@@ -218,6 +225,56 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
+	 * Runs the connection check for the button in the plugin settings (com_ajax). Administrator only,
+	 * for users who may manage plugins, with a form token. It only requests this site's own two URLs.
+	 *
+	 * @param   AjaxEvent  $event  The event.
+	 *
+	 * @return  void
+	 *
+	 * @throws  \RuntimeException  Not allowed.
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function onAjaxPublicmcp(AjaxEvent $event): void
+	{
+		$app = $this->getApplication();
+
+		if (
+			!$app->isClient('administrator')
+			|| !Session::checkToken()
+			|| !($app->getIdentity()?->authorise('core.manage', 'com_plugins') ?? false)
+		) {
+			throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+		}
+
+		$this->loadLanguage();
+
+		$agent = 'PublicMCP-ConnectionCheck/' . $this->pluginVersion();
+		$check = new ConnectionCheck(static function (string $method, string $url, array $headers, ?string $body) use ($agent): HttpResponse {
+			$http     = (new HttpFactory())->getHttp(['follow_location' => false, 'userAgent' => $agent, 'timeout' => 10], ['Curl', 'Stream']);
+			$response = $method === 'POST' ? $http->post($url, (string) $body, $headers) : $http->get($url, $headers);
+			$received = [];
+
+			foreach (array_keys($response->getHeaders()) as $name) {
+				$received[strtolower((string) $name)] = $response->getHeaderLine((string) $name);
+			}
+
+			return new HttpResponse($response->getStatusCode(), $received, (string) $response->getBody());
+		});
+
+		$results = $check->run(Uri::root(), trim((string) $app->get('live_site', '')) !== '', \count($this->collections()));
+
+		$event->addResult(array_map(
+			static fn (array $r): array => [
+				'status'  => $r['status'],
+				'message' => Text::sprintf('PLG_SYSTEM_PUBLICMCP_' . $r['key'], ...$r['args']),
+			],
+			$results
+		));
+	}
+
+	/**
 	 * Empties the tool-result cache after this plugin's settings are saved.
 	 *
 	 * @param   AfterSaveEvent  $event  The event.
@@ -294,6 +351,9 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 
 		return $this->collections;
 	}
+
+	/** Name of the event in which other extensions offer tools (only with allow_extension_tools on). */
+	public const TOOLS_EVENT = 'onPublicMcpRegisterTools';
 
 	/** Name of the event a site listens to for supplying the HTML of an article. */
 	public const PREPARE_EVENT = 'onPublicMcpPrepareArticleText';
@@ -467,7 +527,7 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 	}
 
 	/**
-	 * Builds the four tools, each behind the result cache.
+	 * Builds the four tools and those of other extensions, each behind the result cache.
 	 *
 	 * Guest view levels come from Joomla's guest user group, the language is the active site language
 	 * and the timezone the site's `offset` setting. The repository is only built when a tool needs it.
@@ -522,16 +582,88 @@ final class PublicMcp extends CMSPlugin implements SubscriberInterface
 			static fn (string $key, string ...$args): string => Text::sprintf('PLG_SYSTEM_PUBLICMCP_' . $key, ...$args),
 			static function (\Throwable $e): void {
 				self::log('Tool failed', $e);
-			}
+			},
+			new ItemLocator(Uri::root(), fn (string $route): ?int => $this->menuArticle($route))
 		);
 
 		$cache   = $this->responseCache();
 		$root    = Uri::root();
 		$resolve = static fn (string $name, array $arguments): array => self::cacheArguments($name, $arguments, $context->today());
 
+		$tools   = [new ListCollectionsTool($context), new SearchTool($context), new ListItemsTool($context), new GetItemTool($context)];
+
 		return array_map(
 			static fn (ToolInterface $tool): ToolInterface => new CachedTool($tool, $cache, $root, $language, $resolve),
-			[new ListCollectionsTool($context), new SearchTool($context), new ListItemsTool($context), new GetItemTool($context)]
+			[...$tools, ...$this->extensionTools(array_map(static fn (ToolInterface $tool): string => $tool->name(), $tools))]
+		);
+	}
+
+	/**
+	 * What the menu item with this route shows: the id of an article, 0 for anything else (the home
+	 * page too), null when no menu item has the route.
+	 *
+	 * @param   string  $route  Path below the site root; a language prefix (nl/…) may lead it.
+	 *
+	 * @return  integer|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function menuArticle(string $route): ?int
+	{
+		$menu = $this->getApplication()->getMenu();
+		$item = null;
+
+		foreach (array_unique([$route, preg_replace('#^[a-z]{2,3}(-[a-z]{2})?(/|$)#', '', $route)]) as $path) {
+			// getItems() gives an empty array when there is none.
+			$item = $item ?: ($path === '' ? $menu->getDefault() : $menu->getItems('route', $path, true));
+		}
+
+		if ($item && $item->type === 'alias') {
+			$item = $menu->getItem((int) $item->getParams()->get('aliasoptions')) ?? $item;
+		}
+
+		if (!$item) {
+			return null;
+		}
+
+		$query = $item->query ?? [];
+
+		return ($query['option'] ?? '') === 'com_content' && ($query['view'] ?? '') === 'article' ? (int) ($query['id'] ?? 0) : 0;
+	}
+
+	/**
+	 * The tools other extensions offer through TOOLS_EVENT, when the site allows that. Every listener
+	 * gets its own event, so a broken extension costs only its own tools.
+	 *
+	 * @param   list<string>  $taken  Names of the built-in tools.
+	 *
+	 * @return  list<ToolInterface>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function extensionTools(array $taken): array
+	{
+		if (!(bool) $this->params->get('allow_extension_tools', 0)) {
+			return [];
+		}
+
+		$sources = array_map(
+			static fn (callable $listener): \Closure => static function () use ($listener): mixed {
+				$event = new Event(self::TOOLS_EVENT, ['tools' => []]);
+				$listener($event);
+
+				return $event->getArgument('tools', []);
+			},
+			$this->getDispatcher()->getListeners(self::TOOLS_EVENT)
+		);
+
+		return ExtensionTool::collect(
+			$sources,
+			$taken,
+			static function (\Throwable $e): void {
+				self::log('Extension tool failed', $e);
+			},
+			Text::_('PLG_SYSTEM_PUBLICMCP_ERROR_INTERNAL')
 		);
 	}
 

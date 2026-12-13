@@ -33,6 +33,15 @@ interface ToolInterface
 	public function name(): string;
 
 	/**
+	 * Human-readable title shown to the user.
+	 *
+	 * @return  string
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function title(): string;
+
+	/**
 	 * Description shown to the client.
 	 *
 	 * @return  string
@@ -49,6 +58,16 @@ interface ToolInterface
 	 * @since   26.49.1
 	 */
 	public function inputSchema(): array;
+
+	/**
+	 * JSON Schema (type object) of ToolResult::$structured, or null when it is not described. Every
+	 * result must match it: clients may validate against it.
+	 *
+	 * @return  array<string, mixed>|null
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function outputSchema(): ?array;
 
 	/**
 	 * Runs the tool.

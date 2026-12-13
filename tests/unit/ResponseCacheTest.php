@@ -112,6 +112,16 @@ $tool = new class ($runs) implements ToolInterface {
 		return 'demo';
 	}
 
+	public function title(): string
+	{
+		return 'Fake';
+	}
+
+	public function outputSchema(): ?array
+	{
+		return null;
+	}
+
 	public function description(): string
 	{
 		return 'Demo';

@@ -261,7 +261,7 @@ final class McpServer
 		return match ($method) {
 			'initialize' => JsonRpc::result($id, $this->initialize($params)),
 			'ping'       => JsonRpc::result($id, []),
-			'tools/list' => JsonRpc::result($id, ['tools' => $this->listTools(false)]),
+			'tools/list' => JsonRpc::result($id, ['tools' => $this->listTools()]),
 			'tools/call' => $this->callTool($id, $params, false),
 			default      => JsonRpc::error($id, JsonRpc::METHOD_NOT_FOUND, 'Method not found'),
 		};
@@ -296,15 +296,15 @@ final class McpServer
 				'resultType'        => 'complete',
 				'supportedVersions' => self::SUPPORTED_VERSIONS,
 				'capabilities'      => ['tools' => new \stdClass],
-				'_meta'             => [self::SERVER_INFO_KEY => ['name' => $this->name, 'version' => $this->version]],
+				'_meta'             => $this->serverMeta(),
 				'instructions'      => $this->instructions,
 				'ttlMs'             => 3600000,
 				'cacheScope'        => 'public',
 			]),
-			'ping'       => JsonRpc::result($id, ['resultType' => 'complete']),
 			'tools/list' => JsonRpc::result($id, [
 				'resultType' => 'complete',
-				'tools'      => $this->listTools(true),
+				'_meta'      => $this->serverMeta(),
+				'tools'      => $this->listTools(),
 				'ttlMs'      => 300000,
 				'cacheScope' => 'public',
 			]),
@@ -342,28 +342,51 @@ final class McpServer
 	}
 
 	/**
-	 * Describes all tools.
+	 * The _meta of a 2026-07-28 result: every result identifies the server.
 	 *
-	 * @param   bool  $modern  Whether to add the 2026-07-28 annotations.
+	 * @return  array<string, array<string, string>>
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	private function serverMeta(): array
+	{
+		return [self::SERVER_INFO_KEY => ['name' => $this->name, 'version' => $this->version]];
+	}
+
+	/**
+	 * Describes all tools, the same in both eras: annotations exist since 2025-03-26, title and
+	 * outputSchema since 2025-06-18, and a client ignores the keys it does not know.
 	 *
 	 * @return  array<int, array<string, mixed>>
 	 *
 	 * @since   26.49.1
 	 */
-	private function listTools(bool $modern): array
+	private function listTools(): array
 	{
 		$list = [];
 
 		foreach ($this->tools as $tool) {
 			$definition = [
 				'name'        => $tool->name(),
+				'title'       => $tool->title(),
 				'description' => $tool->description(),
 				'inputSchema' => $tool->inputSchema(),
 			];
 
-			if ($modern) {
-				$definition['annotations'] = ['readOnlyHint' => true];
+			$outputSchema = $tool->outputSchema();
+
+			if ($outputSchema !== null) {
+				$definition['outputSchema'] = $outputSchema;
 			}
+
+			// Every tool here only reads this site; without the hints clients assume it may write.
+			$definition['annotations'] = [
+				'title'           => $tool->title(),
+				'readOnlyHint'    => true,
+				'destructiveHint' => false,
+				'idempotentHint'  => true,
+				'openWorldHint'   => false,
+			];
 
 			$list[] = $definition;
 		}
@@ -396,16 +419,18 @@ final class McpServer
 			return JsonRpc::error($id, JsonRpc::INVALID_PARAMS, 'Invalid arguments');
 		}
 
+		$extra = $modern ? ['resultType' => 'complete', '_meta' => $this->serverMeta()] : [];
+
 		try {
 			$result = $this->tools[$name]->call(json_decode(json_encode($arguments), true) ?: []);
 		} catch (ToolException $e) {
-			return JsonRpc::result($id, ($modern ? ['resultType' => 'complete'] : []) + [
+			return JsonRpc::result($id, $extra + [
 				'content' => [['type' => 'text', 'text' => $e->getMessage()]],
 				'isError' => true,
 			]);
 		}
 
-		return JsonRpc::result($id, ($modern ? ['resultType' => 'complete'] : []) + [
+		return JsonRpc::result($id, $extra + [
 			'content'           => [['type' => 'text', 'text' => $result->text]],
 			'structuredContent' => $result->structured === [] ? new \stdClass : $result->structured,
 		] + ($modern ? ['isError' => false] : []));

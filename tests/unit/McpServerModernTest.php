@@ -27,6 +27,16 @@ final class ModernFakeTool implements ToolInterface
 		return $this->toolName;
 	}
 
+	public function title(): string
+	{
+		return 'Fake';
+	}
+
+	public function outputSchema(): ?array
+	{
+		return null;
+	}
+
 	public function description(): string
 	{
 		return 'A fake tool';
@@ -84,7 +94,8 @@ echo "tools/list (no initialize)\n";
 $r = $send(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list', 'params' => ['_meta' => $meta()]]);
 check('lists tools', count($r['result']['tools']), 2);
 check('tool name', $r['result']['tools'][0]['name'], 'echo');
-check('readOnlyHint', $r['result']['tools'][0]['annotations'], ['readOnlyHint' => true]);
+check('annotations', $r['result']['tools'][0]['annotations'], ['title' => 'Fake', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false]);
+check('serverInfo on tools/list', $r['result']['_meta']['io.modelcontextprotocol/serverInfo']['name'], 'test-server');
 check('resultType', $r['result']['resultType'], 'complete');
 check('ttlMs', $r['result']['ttlMs'], 300000);
 check('cacheScope', $r['result']['cacheScope'], 'public');
@@ -95,6 +106,7 @@ check('resultType', $r['result']['resultType'], 'complete');
 check('content text', $r['result']['content'][0]['text'], 'hello wereld');
 check('structuredContent', $r['result']['structuredContent'], ['q' => 'wereld']);
 check('isError false', $r['result']['isError'], false);
+check('serverInfo on tools/call', $r['result']['_meta']['io.modelcontextprotocol/serverInfo']['version'], '1.2.3');
 
 $r = $send(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['_meta' => $meta(), 'name' => 'refuse']]);
 check('ToolException isError', $r['result']['isError'], true);
@@ -120,13 +132,16 @@ check('initialize is -32601', $r['error']['code'], -32601);
 check('message names 2026-07-28', str_contains($r['error']['message'], '2026-07-28'), true);
 $r = $send(['jsonrpc' => '2.0', 'id' => 8, 'method' => 'nope', 'params' => ['_meta' => $meta()]]);
 check('unknown method is -32601', $r['error']['code'], -32601);
+$r = $send(['jsonrpc' => '2.0', 'id' => 8, 'method' => 'ping', 'params' => ['_meta' => $meta()]]);
+check('ping was removed in 2026-07-28: -32601', $r['error']['code'], -32601);
 check('modern notification returns null', $server->handle(json_encode(['jsonrpc' => '2.0', 'method' => 'notifications/x', 'params' => ['_meta' => $meta()]])), null);
 
-echo "legacy output is unchanged\n";
+echo "legacy output\n";
+$hints = '"annotations":{"title":"Fake","readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}';
 check(
-	'legacy tools/list byte-identical',
+	'legacy tools/list: the same definitions, no 2026-07-28 keys',
 	$server->handle('{"jsonrpc":"2.0","id":1,"method":"tools/list"}'),
-	'{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"echo","description":"A fake tool","inputSchema":{"type":"object","properties":{"q":{"type":"string"}}}},{"name":"refuse","description":"A fake tool","inputSchema":{"type":"object","properties":{"q":{"type":"string"}}}}]}}'
+	'{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"echo","title":"Fake","description":"A fake tool","inputSchema":{"type":"object","properties":{"q":{"type":"string"}}},' . $hints . '},{"name":"refuse","title":"Fake","description":"A fake tool","inputSchema":{"type":"object","properties":{"q":{"type":"string"}}},' . $hints . '}]}}'
 );
 $r = $send(['jsonrpc' => '2.0', 'id' => 9, 'method' => 'initialize', 'params' => ['protocolVersion' => '2026-07-28']]);
 check('initialize asking 2026-07-28 gets 2025-11-25', $r['result']['protocolVersion'], '2025-11-25');

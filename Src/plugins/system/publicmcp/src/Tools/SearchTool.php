@@ -22,7 +22,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolException;
 use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
 
 /**
- * search: a keyword in the title, text or meta description, in one or all collections.
+ * search: one or more words in the title, text or meta description, in one or all collections.
  *
  * @since  26.49.1
  */
@@ -41,12 +41,24 @@ final class SearchTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function title(): string
+	{
+		return 'Search content';
+	}
+
+	/**
+	 * @inheritDoc
+	 *
 	 * @since   26.49.1
 	 */
 	public function description(): string
 	{
-		return 'Searches the public content of this site for a word or phrase (title, text and description), '
-			. 'newest first. Returns title, date, short summary and URL per item. Past events are included. '
+		return 'Searches the public content of this site (title, text and description). Every word must occur; put '
+			. 'a phrase between double quotes. Use a few distinctive words, not a sentence. Title matches come first, '
+			. 'then the newest. Returns title, date, short summary and URL per item. Past events are included unless '
+			. '"from" is given: pass today as "from" for events that are still to come, soonest first. '
 			. 'Use get_item with the id for the full text.';
 	}
 
@@ -64,15 +76,27 @@ final class SearchTool extends AbstractTool
 					'type'        => 'string',
 					'minLength'   => 1,
 					'maxLength'   => ContentRepository::MAX_QUERY_LENGTH,
-					'description' => 'Word or phrase to look for.',
+					'description' => 'Words to look for, or a "phrase" between double quotes.',
 				],
 				'collection' => $this->collectionSchema('Only this collection (see list_collections). Default: all.'),
+				'from'       => ['type' => 'string', 'format' => 'date', 'description' => 'First day, YYYY-MM-DD: the date of an event, or the publication date of an article.'],
+				'to'         => ['type' => 'string', 'format' => 'date', 'description' => 'Last day, YYYY-MM-DD.'],
 				'limit'      => $this->limitSchema(),
 				'cursor'     => $this->cursorSchema(),
 			],
 			'required'             => ['query'],
 			'additionalProperties' => false,
 		];
+	}
+
+	/**
+	 * @inheritDoc
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function outputSchema(): ?array
+	{
+		return $this->listSchema();
 	}
 
 	/**
@@ -92,13 +116,20 @@ final class SearchTool extends AbstractTool
 		$collections = ($arguments['collection'] ?? '') !== ''
 			? [$this->collection($arguments['collection'])]
 			: array_values($this->ctx->collections);
+		$from        = $this->date('from', $arguments['from'] ?? null);
+		$to          = $this->date('to', $arguments['to'] ?? null);
 		$limit       = $this->limit($arguments['limit'] ?? null);
 		$offset      = $this->offset($arguments['cursor'] ?? null);
 
+		$this->checkOrder($from, $to);
+
 		$page = $collections === []
 			? new Page([], null)
-			: $this->ctx->source()->search($collections, $query, $limit, $offset);
+			: $this->ctx->source()->search($collections, $query, $limit, $offset, $from, $to);
 
-		return $this->listResult($page);
+		// Only for several words, on the first page: fewer words may still find something.
+		$several = $offset === 0 && \count(ContentRepository::searchWords($query)) > 1;
+
+		return $this->listResult($page, $several ? 'NO_RESULTS_ALL_WORDS' : 'NO_RESULTS');
 	}
 }

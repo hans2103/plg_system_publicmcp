@@ -27,6 +27,16 @@ final class FakeTool implements ToolInterface
 		return $this->toolName;
 	}
 
+	public function title(): string
+	{
+		return 'Fake';
+	}
+
+	public function outputSchema(): ?array
+	{
+		return null;
+	}
+
 	public function description(): string
 	{
 		return 'A fake tool';
