@@ -37,7 +37,7 @@ interface ToolInterface
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function title(): string;
 
@@ -65,7 +65,7 @@ interface ToolInterface
 	 *
 	 * @return  array<string, mixed>|null
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function outputSchema(): ?array;
 

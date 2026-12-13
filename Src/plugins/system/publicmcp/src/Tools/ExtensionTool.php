@@ -25,7 +25,7 @@ use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
  * cannot break tools/list later, and a failure while it runs is logged and becomes a generic
  * message, so no exception text leaks.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.50.0
  */
 final class ExtensionTool implements ToolInterface
 {
@@ -54,7 +54,7 @@ final class ExtensionTool implements ToolInterface
 	 *
 	 * @throws  \InvalidArgumentException  When the definition is not usable.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function __construct(private readonly ToolInterface $inner, callable $onError, private readonly string $errorMessage)
 	{
@@ -94,7 +94,7 @@ final class ExtensionTool implements ToolInterface
 	 *
 	 * @return  list<ExtensionTool>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public static function collect(iterable $sources, array $taken, callable $onError, string $errorMessage): array
 	{
@@ -135,7 +135,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function name(): string
 	{
@@ -145,7 +145,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function title(): string
 	{
@@ -155,7 +155,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function description(): string
 	{
@@ -165,7 +165,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function inputSchema(): array
 	{
@@ -175,7 +175,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function outputSchema(): ?array
 	{
@@ -185,7 +185,7 @@ final class ExtensionTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function call(array $arguments): ToolResult
 	{

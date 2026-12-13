@@ -25,7 +25,7 @@ use HKweb\Plugin\System\PublicMcp\Content\ItemRow;
  * not go through Joomla's router: routing can redirect and changes the state of the application.
  * Every item still comes from the ContentSource, so the same visibility rules apply as for an id.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.50.0
  */
 final class ItemLocator
 {
@@ -40,7 +40,7 @@ final class ItemLocator
 	 * @param   callable  $menuArticle  fn(string $route): ?int, what the menu item with this route shows:
 	 *                                  an article id, 0 for anything else, null without such a menu item.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function __construct(private readonly string $siteRoot, callable $menuArticle)
 	{
@@ -59,7 +59,7 @@ final class ItemLocator
 	 *
 	 * @throws  \InvalidArgumentException  Not a URL of this site.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function find(string $url, ContentSource $source, array $collections, callable $urlOf): ?ItemRow
 	{
@@ -108,7 +108,7 @@ final class ItemLocator
 	 *
 	 * @throws  \InvalidArgumentException  Not a URL of this site.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function split(string $url): array
 	{

@@ -22,7 +22,7 @@ namespace HKweb\Plugin\System\PublicMcp\Http;
  * the way an AI client would, and names the likely cause when the answer is not ours. No Joomla
  * dependency; the request itself is injected.
  *
- * @since  __DEPLOY_VERSION__
+ * @since  26.50.0
  */
 final class ConnectionCheck
 {
@@ -43,7 +43,7 @@ final class ConnectionCheck
 	 *                              with lower-case header names, without following redirects; throws when
 	 *                              there is no answer.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function __construct(callable $request)
 	{
@@ -59,7 +59,7 @@ final class ConnectionCheck
 	 *
 	 * @return  list<array{status: string, key: string, args: list<string>}>  key: message key without prefix.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function run(string $root, bool $liveSite, int $collections): array
 	{
@@ -91,7 +91,7 @@ final class ConnectionCheck
 	 *
 	 * @return  array{status: string, key: string, args: list<string>}
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function endpoint(string $url): array
 	{
@@ -132,7 +132,7 @@ final class ConnectionCheck
 	 *
 	 * @return  array{status: string, key: string, args: list<string>}
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function card(string $url, string $endpoint): array
 	{
@@ -168,7 +168,7 @@ final class ConnectionCheck
 	 *
 	 * @return  array{status: string, key: string, args: list<string>}|null  Null when the cause is unknown.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function diagnose(HttpResponse $response, string $url, string $status): ?array
 	{
@@ -196,7 +196,7 @@ final class ConnectionCheck
 	 *
 	 * @return  array{status: string, key: string, args: list<string>}
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private static function result(string $status, string $key, string ...$args): array
 	{
@@ -210,7 +210,7 @@ final class ConnectionCheck
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private static function clip(string $text): string
 	{

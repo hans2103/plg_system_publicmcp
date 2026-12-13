@@ -48,7 +48,7 @@ final class ContentRepository implements ContentSource
 	/**
 	 * Most words of a search term that are looked for.
 	 *
-	 * @since  __DEPLOY_VERSION__
+	 * @since  26.50.0
 	 */
 	public const MAX_WORDS = 10;
 
@@ -294,7 +294,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  non-empty-list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public static function searchWords(string $term): array
 	{
@@ -375,7 +375,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<ItemRow>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	public function findByAlias(array $collections, string $alias): array
 	{
@@ -589,7 +589,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function publicationDate(): string
 	{
@@ -605,7 +605,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function publishedBetween(DatabaseQuery $query, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): array
 	{
@@ -634,7 +634,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  list<string>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function runsBetween(DatabaseQuery $query, EventMapping $mapping, array $start, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): array
 	{
@@ -671,7 +671,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function inWindow(DatabaseQuery $query, array $collections, ?\DateTimeImmutable $from, ?\DateTimeImmutable $toNext): string
 	{
@@ -705,7 +705,7 @@ final class ContentRepository implements ContentSource
 	 *
 	 * @return  string
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function eventStart(DatabaseQuery $query, array $collections): string
 	{

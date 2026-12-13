@@ -145,7 +145,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	protected function itemSchema(array $extra = []): array
 	{
@@ -186,7 +186,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @return  array<string, mixed>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	protected function listSchema(): array
 	{
@@ -315,7 +315,7 @@ abstract class AbstractTool implements ToolInterface
 	 *
 	 * @throws  ToolException  from is after to.
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	protected function checkOrder(?string $from, ?string $to): void
 	{

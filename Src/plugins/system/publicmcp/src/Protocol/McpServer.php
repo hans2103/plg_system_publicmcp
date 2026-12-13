@@ -346,7 +346,7 @@ final class McpServer
 	 *
 	 * @return  array<string, array<string, string>>
 	 *
-	 * @since   __DEPLOY_VERSION__
+	 * @since   26.50.0
 	 */
 	private function serverMeta(): array
 	{
