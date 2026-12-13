@@ -39,6 +39,16 @@ final class ListCollectionsTool extends AbstractTool
 	/**
 	 * @inheritDoc
 	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function title(): string
+	{
+		return 'List collections';
+	}
+
+	/**
+	 * @inheritDoc
+	 *
 	 * @since   26.49.1
 	 */
 	public function description(): string
@@ -56,6 +66,57 @@ final class ListCollectionsTool extends AbstractTool
 	public function inputSchema(): array
 	{
 		return ['type' => 'object', 'properties' => new \stdClass(), 'additionalProperties' => false];
+	}
+
+	/**
+	 * @inheritDoc
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function outputSchema(): ?array
+	{
+		return [
+			'type'       => 'object',
+			'properties' => [
+				'collections' => [
+					'type'  => 'array',
+					'items' => [
+						'type'       => 'object',
+						'properties' => [
+							'name'        => ['type' => 'string', 'description' => 'The name to pass as collection.'],
+							'title'       => ['type' => 'string'],
+							'description' => ['type' => 'string'],
+							'type'        => ['type' => 'string', 'enum' => ['articles', 'events']],
+							'tag_groups'  => [
+								'type'        => 'array',
+								'description' => 'Tag groups that filter an events collection.',
+								'items'       => [
+									'type'       => 'object',
+									'properties' => [
+										'alias' => ['type' => 'string'],
+										'title' => ['type' => 'string'],
+										'tags'  => [
+											'type'  => 'array',
+											'items' => [
+												'type'       => 'object',
+												'properties' => [
+													'alias' => ['type' => 'string', 'description' => 'The alias to pass in tags.'],
+													'title' => ['type' => 'string'],
+												],
+												'required'   => ['alias', 'title'],
+											],
+										],
+									],
+									'required'   => ['alias', 'title', 'tags'],
+								],
+							],
+						],
+						'required'   => ['name', 'title', 'description', 'type', 'tag_groups'],
+					],
+				],
+			],
+			'required'   => ['collections'],
+		];
 	}
 
 	/**

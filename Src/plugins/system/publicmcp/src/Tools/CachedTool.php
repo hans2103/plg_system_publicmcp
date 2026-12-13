@@ -67,6 +67,16 @@ final class CachedTool implements ToolInterface
 	/**
 	 * @inheritDoc
 	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function title(): string
+	{
+		return $this->inner->title();
+	}
+
+	/**
+	 * @inheritDoc
+	 *
 	 * @since   26.49.1
 	 */
 	public function description(): string
@@ -82,6 +92,16 @@ final class CachedTool implements ToolInterface
 	public function inputSchema(): array
 	{
 		return $this->inner->inputSchema();
+	}
+
+	/**
+	 * @inheritDoc
+	 *
+	 * @since   __DEPLOY_VERSION__
+	 */
+	public function outputSchema(): ?array
+	{
+		return $this->inner->outputSchema();
 	}
 
 	/**

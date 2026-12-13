@@ -196,6 +196,30 @@ try {
 	check('search() 200 chars is fine', thrownBy(static fn () => $repo->search([$withSub], str_repeat('é', 200), 20, 0)), null);
 	check('search() no collections -> empty', $repo->search([], 'publicmcptoken', 20, 0)->items, []);
 
+	echo "\nsearch() with several words\n";
+	$old      = static fn (int $days): string => $sql($now->modify("-$days days"));
+	$inText   = $fx->article('words-text', $r['id'], ['title' => 'PublicMCP fixture verslag', 'introtext' => '<p>De zqjeugdprins kwam aan bij de zqintocht.</p>', 'publish_up' => $old(1)]);
+	$split    = $fx->article('words-split', $r['id'], ['title' => 'PublicMCP zqjeugdprins', 'introtext' => '<p>Over de ZQINTOCHT.</p>', 'publish_up' => $old(2)]);
+	$reversed = $fx->article('words-title', $r['id'], ['title' => 'PublicMCP zqintocht van de zqjeugdprins', 'introtext' => '<p>x</p>', 'publish_up' => $old(3)]);
+	$phrase   = $fx->article('words-phrase', $r['id'], ['title' => 'PublicMCP zqjeugdprins zqintocht', 'introtext' => '<p>x</p>', 'publish_up' => $old(4)]);
+	$fx->article('words-one', $r['id'], ['title' => 'PublicMCP zqjeugdprins solo', 'introtext' => '<p>x</p>', 'publish_up' => $old(1)]);
+	$fx->article('words-hidden', $r['id'], ['title' => 'PublicMCP zqjeugdprins zqintocht concept', 'introtext' => '<p>x</p>', 'state' => 0]);
+	$words    = static fn (string $q, int $limit = 20, int $offset = 0): array => $ids($repo->search([$withSub], $q, $limit, $offset)->items);
+	check('every word, any column, any order; title matches first', $words('zqjeugdprins zqintocht'), [$phrase, $reversed, $inText, $split]);
+	check('a quoted phrase', $words('"zqjeugdprins zqintocht"'), [$phrase]);
+	check('a word that is nowhere gives nothing', $words('zqjeugdprins zqnergens'), []);
+	check('paging keeps the ranking', array_merge($words('zqjeugdprins zqintocht', 2), $words('zqjeugdprins zqintocht', 2, 2)), [$phrase, $reversed, $inText, $split]);
+	check("quotes and wildcards in words: no SQL error", $words("zq' OR 1=1 -- % _"), []);
+
+	echo "\nfindByAlias(), images and modified\n";
+	$aliasA = $fx->article('same-alias', $r['id'], ['images' => '{"image_intro":"images/x.jpg"}', 'modified' => '2026-01-02 03:04:05']);
+	$fx->article('hidden-alias', $r['id'], ['state' => 0]);
+	$byAlias = $repo->findByAlias([$withSub], Fixture::PREFIX . 'same-alias');
+	check('finds the alias', $ids($byAlias), [$aliasA]);
+	check('images and modified are read', [$byAlias[0]->images, $byAlias[0]->modified], ['{"image_intro":"images/x.jpg"}', '2026-01-02 03:04:05']);
+	check('an unpublished item stays hidden', $repo->findByAlias([$withSub], Fixture::PREFIX . 'hidden-alias'), []);
+	check('not in this collection, or no collection', [$repo->findByAlias([], Fixture::PREFIX . 'same-alias'), $repo->findByAlias([$withSub], "x' OR '1'='1")], [[], []]);
+
 	echo "\nsearch() in block-JSON intro text (I3)\n";
 	$blockIntro = (string) json_encode(['articletext0' => ['text' => '<p>Eén keer per jaar: café-avond, één tafel, en/of "pubquiz" — ideeën welkom.</p>']]);
 	check('fixture intro text really is escaped JSON', str_contains($blockIntro, '\u00e9') && str_contains($blockIntro, '\/') && !str_contains($blockIntro, 'café'), true);

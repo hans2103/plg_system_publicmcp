@@ -20,11 +20,13 @@ Requirements: Joomla 5.3.3+ (Joomla 6 ready), PHP 8.1+.
 | Tool | What it does |
 |---|---|
 | `list_collections` | Lists the configured collections with their description and, for events, the tag groups that can filter them. |
-| `search` | Full-text search (title, text, meta description) in one or all collections. Term 1–200 characters. |
+| `search` | Searches title, text and meta description in one or all collections. Every word must occur, in any order; `"quoted text"` is searched as one phrase. Titles that match come first, then the newest. `from` and `to` limit the dates: an event by when it takes place, an article by its publication date. With `from`, events come first and the soonest on top. Term 1–200 characters, the first 10 words count. |
 | `list_items` | Lists a collection: for events the upcoming items from `from` (default today, site timezone) to `to`, filtered by tags (OR within a tag group, AND between groups); for articles the newest first. Paged with `limit` and `cursor`. |
-| `get_item` | One item in full: title, URL, dates, tags, the text as Markdown and the released fields. |
+| `get_item` | One item in full, by `id` or by the `url` of its page on this site: title, URL, dates, image, tags, the text as Markdown and the released fields. |
 
-Every result carries the canonical article URL. Results go out as Markdown text plus structured JSON.
+Every item carries the canonical article URL, the date of the last change and its intro image (else the full article image) with the alt text. Results go out as Markdown text plus structured JSON, and each tool describes that JSON in its `outputSchema`. All tools are marked read-only, so a client can skip the confirmation it asks for tools that change something.
+
+Other extensions can add tools of their own, see [Event `onPublicMcpRegisterTools`](#event-onpublicmcpregistertools).
 
 ## Settings
 
@@ -38,6 +40,8 @@ Every result carries the canonical article URL. Results go out as Markdown text 
 | Client IP header | empty | Header with the visitor IP behind a proxy, see "Client IP behind a proxy". |
 | Allowed origins | empty | Browser clients that may call `/mcp` (CORS). Requests without an `Origin` header (AI connectors, curl) always pass; other origins get 403. |
 | Allowed content plugins | empty | Content plugins that may run over article text (see "Article text"). |
+| Tools from other extensions | No | Lets other extensions add tools to the endpoint, see "Event `onPublicMcpRegisterTools`". What such a tool returns is public. |
+| Connection | – | The button "Check connection" lets the server request its own `/mcp` and server card, and says what is wrong: a redirect, a password, a Cloudflare or firewall block, a missing webserver rule, an empty `live_site`. It checks the saved settings, stores nothing and works while the plugin is enabled. |
 | Collections | none | What the endpoint exposes. Nothing is exposed until you add one. |
 
 ### Collections
@@ -85,7 +89,7 @@ Work through this list in order. The plugin is installed disabled on purpose.
 4. **Keep `/mcp` out of the HTML edge cache.** Responses carry `Cache-Control: no-store`, but a CDN rule that caches HTML regardless (Cloudflare Cache Rule "eligible for cache") must exclude the path `/mcp`.
 5. **Let the AI connectors through.** Claude and ChatGPT call `/mcp` from their own backends (user agents such as `Claude-User` and `ChatGPT-User`), not from the visitor's browser. Check that Cloudflare AI Crawl Control, Bot Fight Mode, JavaScript detections and WAF rules allow a `POST` to `/mcp` from them. A block on AI training crawlers must not block these user-triggered fetchers.
 6. **Rate limit.** The plugin limits per IP (default 60 per minute). A batch request (protocol 2025-03-26) holds at most 10 messages, and each tool call in it counts against the limit. An extra Cloudflare rate-limiting rule on `/mcp` is a good second line.
-7. **Enable the plugin**, configure at least one collection, and test with `curl` and with a real Claude and ChatGPT connector.
+7. **Enable the plugin**, configure at least one collection, save, and click "Check connection" in the settings. Then test with a real Claude and ChatGPT connector: the check runs from your own server, so it cannot see a rule that only blocks the addresses of an AI service.
 
 ### Operating notes
 
@@ -111,6 +115,44 @@ A site can supply the HTML of an article itself (for example when the intro text
 | `html` | `null` | A listener sets this (`$event->setArgument('html', $html)`) to the **raw HTML** of the article text. |
 
 When no listener sets a string, `introtext` followed by `fulltext` is used. The event goes to listeners of plugin groups that are already imported in the request, in practice the `system` group. Whatever the listener returns goes through the same steps as the default text: plugin tags removed, optional allowlisted content plugins, sanitising, Markdown.
+
+## Event `onPublicMcpRegisterTools`
+
+An extension can offer its own data (a shop list, opening hours, an FAQ component) as an extra tool. The site owner must allow this first with the setting "Tools from other extensions". A listener in a plugin of the `system` group adds objects that implement `HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface` to the argument `tools`:
+
+```php
+public function onPublicMcpRegisterTools(\Joomla\Event\Event $event): void
+{
+	$event->setArgument('tools', [...$event->getArgument('tools'), new OpeningHoursTool()]);
+}
+```
+
+```php
+use HKweb\Plugin\System\PublicMcp\Protocol\ToolInterface;
+use HKweb\Plugin\System\PublicMcp\Protocol\ToolResult;
+
+final class OpeningHoursTool implements ToolInterface
+{
+	public function name(): string { return 'opening_hours'; }
+	public function title(): string { return 'Opening hours'; }
+	public function description(): string { return 'Opening hours of the shops, per day.'; }
+	public function inputSchema(): array { return ['type' => 'object', 'properties' => new \stdClass()]; }
+	public function outputSchema(): ?array { return null; }
+
+	public function call(array $arguments): ToolResult
+	{
+		return new ToolResult('Monday to Friday 9:00–17:00', ['weekdays' => '9:00-17:00']);
+	}
+}
+```
+
+What a tool must keep to:
+
+- **Public and read-only.** Anyone can call it without signing in, and clients are told that it changes nothing. Return only what an anonymous visitor may see; this plugin cannot check that for you.
+- **Same arguments, same answer.** Results are cached for "Cache (minutes)". The cache is not cleared when the data of your extension changes.
+- **Check the arguments yourself.** The input schema informs the client; it is not enforced. Throw a `ToolException` with a message the assistant may read. Any other exception is logged, and the client gets a general message.
+
+A tool is left out, with a line in the log, when its name is already in use or holds anything but letters, digits, `_` and `-` (at most 64), when the description is empty or when the input schema is not an object. The built-in tools cannot be replaced, and a broken extension costs only its own tools.
 
 ## Uninstalling
 

@@ -78,4 +78,24 @@ check('list_items with from keeps it', PublicMcp::cacheArguments('list_items', [
 check('other tools unchanged', PublicMcp::cacheArguments('search', ['query' => 'x'], '2026-12-02'), ['query' => 'x']);
 check('after midnight the key differs', PublicMcp::cacheArguments('list_items', ['collection' => 'agenda'], '2026-12-02') !== PublicMcp::cacheArguments('list_items', ['collection' => 'agenda'], '2026-12-03'), true);
 
+// Opt-in: tools of other extensions are public, so they are off until the site allows them.
+check('extension tools are off by default', (string) ($manifest->xpath('//field[@name="allow_extension_tools"]')[0]['default'] ?? 'x'), '0');
+check('tools event name', PublicMcp::TOOLS_EVENT, 'onPublicMcpRegisterTools');
+check('subscribes to the com_ajax event', array_key_exists('onAjaxPublicmcp', PublicMcp::getSubscribedEvents()), true);
+check('the check is guarded', preg_match("/function onAjaxPublicmcp.*?isClient\\('administrator'\\).*?Session::checkToken\\(\\).*?authorise\\('core\\.manage', 'com_plugins'\\).*?403/s", $plugin), 1);
+
+// The connection check has every message, with as many placeholders as arguments, in both languages.
+preg_match_all("/'(CHECK_[A-Z_]+)'/", (string) file_get_contents(PLUGIN_DIR . '/src/Http/ConnectionCheck.php'), $m);
+$checkKeys = array_values(array_unique($m[1]));
+$inis      = [];
+
+foreach (['nl-NL', 'en-GB'] as $lang) {
+	$inis[$lang] = parse_ini_file(PLUGIN_DIR . "/language/$lang/plg_system_publicmcp.ini", false, INI_SCANNER_RAW);
+	check("$lang has every check message", array_values(array_filter($checkKeys, static fn (string $k): bool => !isset($inis[$lang]["PLG_SYSTEM_PUBLICMCP_$k"]))), []);
+}
+
+$placeholders = static fn (string $text): int => preg_match_all('/%(\d\$)?s/', $text);
+check('both languages have the same keys', array_keys($inis['nl-NL']), array_keys($inis['en-GB']));
+check('both languages have the same placeholders', array_keys(array_filter($inis['nl-NL'], static fn (string $text, string $k): bool => $placeholders($text) !== $placeholders($inis['en-GB'][$k]), ARRAY_FILTER_USE_BOTH)), []);
+
 finish('PluginContractTest');
