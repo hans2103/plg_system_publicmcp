@@ -4,7 +4,7 @@
 # een lokale Joomla-installatie. DB-gegevens en tabelprefix komen uit configuration.php;
 # `#__` wordt door de echte prefix vervangen.
 #
-# Het Joomla-pad komt uit ${ENV_PREFIX}_JOOMLA_DIR (bijv. KWEKFESTIJN_JOOMLA_DIR), anders uit
+# Het Joomla-pad komt uit ${ENV_PREFIX}_JOOMLA_DIR (bijv. MIJNEXTENSIE_JOOMLA_DIR), anders uit
 # .dev-local (gitignored; regel JOOMLA_DIR=... of de oudere SITE=...), anders uit
 # JOOMLA_DIR_DEFAULT in scripts.conf, anders wordt het gevraagd en in .dev-local opgeslagen.
 #

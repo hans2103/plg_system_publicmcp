@@ -94,7 +94,7 @@ final class ServerCard
 	}
 
 	/**
-	 * Reverse-DNS name from the host of a URL, e.g. https://www.oeteldonk.org/mcp -> org.oeteldonk.www/mcp;
+	 * Reverse-DNS name from the host of a URL, e.g. https://www.example.org/mcp -> org.example.www/mcp;
 	 * null when the URL has no usable host.
 	 *
 	 * @param   string  $endpointUrl  Absolute URL.

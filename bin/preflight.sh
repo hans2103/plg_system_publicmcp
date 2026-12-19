@@ -146,7 +146,7 @@ fi
 : "${AIDOCS_DIR:=AIdocs}"   # ook een ronny.conf zonder AIDOCS_DIR krijgt de default
 
 # Een bestand valt onder een modulepad als het een MODULE_GLOB matcht (een `*` in [[ ]]
-# matcht ook `/`) of onder een glob ligt zonder wildcard (Src/media/com_kwekfestijn).
+# matcht ook `/`) of onder een glob ligt zonder wildcard (Src/media/com_mijnextensie).
 in_module_scope() {
     local f="$1" g in_module=0
     for g in "${MODULE_GLOBS[@]}"; do

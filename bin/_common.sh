@@ -9,7 +9,7 @@
 #
 # Omgeving (allemaal optioneel):
 #   PHP_BIN                php-binary (default: php uit PATH; PHP_LINT_BIN werkt nog als alias)
-#   {ENV_PREFIX}_JOOMLA_DIR  pad naar de lokale Joomla-installatie (bijv. KWEKFESTIJN_JOOMLA_DIR)
+#   {ENV_PREFIX}_JOOMLA_DIR  pad naar de lokale Joomla-installatie (bijv. MIJNEXTENSIE_JOOMLA_DIR)
 #   {ENV_PREFIX}_NO_DDEV     =1 forceert de directe mysql-client in run-migrations.sh
 #
 # BASH 3.2-COMPATIBEL (macOS): geen mapfile, geen `declare -A`, geen ${var,,}, en geen
