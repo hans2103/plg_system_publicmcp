@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Public MCP is a Joomla package (`pkg_publicmcp`) with one system plugin, `plg_system_publicmcp`: a public, read-only MCP endpoint for Joomla content (agenda/events, news, any article collection). Public repo, reusable on any site; first user: oeteldonk.org.
+Public MCP is a Joomla package (`pkg_publicmcp`) with one system plugin, `plg_system_publicmcp`: a public, read-only MCP endpoint for Joomla content (agenda/events, news, any article collection). Public repo, reusable on any site.
 
 Binding rules: read-only (no write tool, no auth, no sessions); only what an anonymous guest sees (published, accessible, site language); only fields a collection explicitly releases.
 
