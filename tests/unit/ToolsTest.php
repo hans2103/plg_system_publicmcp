@@ -114,7 +114,7 @@ $tz  = new DateTimeZone('Europe/Amsterdam');
 $now = new DateTimeImmutable('2026-12-01 23:30:00', new DateTimeZone('UTC')); // 00:30 on 2 Dec in Amsterdam
 
 $collections = [
-	'agenda' => new Collection('agenda', 'Agenda', 'Activiteiten in Oeteldonk', 'events', [39], false, ['prijs'], [5, 6],
+	'agenda' => new Collection('agenda', 'Agenda', 'Activiteiten in Voorbeeldstad', 'events', [39], false, ['prijs'], [5, 6],
 		new EventMapping('created', 'edate', 'stime', 'etime', ['locatie'])),
 	'nieuws' => new Collection('nieuws', 'Nieuws', '', 'articles', [15], false, ['bron'], [], null),
 	'feest'  => new Collection('feest', 'Feesten', '', 'events', [40], false, [], [],
@@ -169,7 +169,7 @@ $ctx     = new ToolContext(
 $server = new McpServer(
 	'Test',
 	'1.0',
-	ListCollectionsTool::instructions('Openbare inhoud van Oeteldonk.', $collections),
+	ListCollectionsTool::instructions('Openbare inhoud van Voorbeeldstad.', $collections),
 	new ListCollectionsTool($ctx),
 	new SearchTool($ctx),
 	new ListItemsTool($ctx),
@@ -254,10 +254,10 @@ foreach ([['list_collections', []], ['list_items', ['collection' => 'agenda']], 
 }
 
 // Instructions in both eras.
-$instructions = ListCollectionsTool::instructions('Openbare inhoud van Oeteldonk.', $collections);
-check('instructions start with server_description', str_starts_with($instructions, "Openbare inhoud van Oeteldonk.\n\nCollections:\n"), true);
+$instructions = ListCollectionsTool::instructions('Openbare inhoud van Voorbeeldstad.', $collections);
+check('instructions start with server_description', str_starts_with($instructions, "Openbare inhoud van Voorbeeldstad.\n\nCollections:\n"), true);
 check('instructions have a line per collection', substr_count($instructions, '- Collection "'), 3);
-check('instructions line for events', str_contains($instructions, '- Collection "agenda" (events): Agenda. Activiteiten in Oeteldonk. Upcoming events: list_items with collection "agenda"'), true);
+check('instructions line for events', str_contains($instructions, '- Collection "agenda" (events): Agenda. Activiteiten in Voorbeeldstad. Upcoming events: list_items with collection "agenda"'), true);
 check('legacy initialize carries the instructions', $rpc('initialize', ['protocolVersion' => '2025-06-18'], false)['json']['result']['instructions'], $instructions);
 check('modern server/discover carries the instructions', $rpc('server/discover')['json']['result']['instructions'], $instructions);
 check('instructions without collections are just the description', ListCollectionsTool::instructions(' Alleen tekst. ', []), 'Alleen tekst.');
@@ -269,7 +269,7 @@ check('list_collections ok', $r['error'], false);
 check('list_collections shape', $r['structured']['collections'][0], [
 	'name'        => 'agenda',
 	'title'       => 'Agenda',
-	'description' => 'Activiteiten in Oeteldonk',
+	'description' => 'Activiteiten in Voorbeeldstad',
 	'type'        => 'events',
 	'tag_groups'  => [
 		['alias' => 'doelgroep', 'title' => 'Doelgroep', 'tags' => [['alias' => 'jeugd', 'title' => 'Jeugd'], ['alias' => 'senioren', 'title' => 'Senioren']]],
@@ -277,7 +277,7 @@ check('list_collections shape', $r['structured']['collections'][0], [
 	],
 ]);
 check('articles have no tag groups', $r['structured']['collections'][1]['tag_groups'], []);
-check('list_collections text', str_contains($r['text'], "- **Agenda** (`agenda`, events): Activiteiten in Oeteldonk\n  - Doelgroep: jeugd, senioren"), true);
+check('list_collections text', str_contains($r['text'], "- **Agenda** (`agenda`, events): Activiteiten in Voorbeeldstad\n  - Doelgroep: jeugd, senioren"), true);
 check('list_collections rejects an argument', $call('list_collections', ['x' => 1])['text'], 'ERROR_UNKNOWN_ARGUMENT[x|-]');
 
 // list_items on events.

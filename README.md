@@ -33,7 +33,7 @@ Other extensions can add tools of their own, see [Event `onPublicMcpRegisterTool
 | Setting | Default | Meaning |
 |---|---|---|
 | Server name / Instructions for clients | `Public MCP` / empty | What the server reports to clients; the instructions tell the assistant what the site offers. |
-| Registry name (server card) | derived from the host | Optional `namespace/name` for the card, for example `org.oeteldonk/mcp`. |
+| Registry name (server card) | derived from the host | Optional `namespace/name` for the card, for example `org.example/mcp`. |
 | Maximum results per call | 20 | Upper limit per call (at most 100). |
 | Cache (minutes) | 5 | How long tool results are cached. 0 turns the cache off. |
 | Requests per minute per IP | 60 | Rate limit per client IP (IPv6 per /64). 0 turns it off. |
